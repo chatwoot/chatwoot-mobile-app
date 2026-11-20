@@ -1,5 +1,5 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Animated, Pressable, Text } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { StackActions, useNavigation } from '@react-navigation/native';
@@ -9,6 +9,7 @@ import { EmailMeta } from './EmailMeta';
 import { Message } from '@/types';
 import { MarkdownBubble } from './MarkdownBubble';
 import { MessageAttachments } from './MessageAttachments';
+import { MESSAGE_VARIANTS } from '@/constants';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import {
   OPEN_FULL_EMAIL_MESSAGE,
@@ -39,6 +40,21 @@ export const EmailBubble = (props: EmailBubbleProps) => {
   const { sender, contentAttributes, content } = messageItem;
   const isForwarded = !!contentAttributes?.forwardedMessageId;
   const linkLabel = i18n.t('CONVERSATION.EMAIL_HEADER.VIEW_FULL_EMAIL');
+
+  const translations = contentAttributes?.translations;
+  const activeLocale = i18n.locale?.split('_')[0] || 'en';
+  const translatedText = translations
+    ? translations[activeLocale] || Object.values(translations)[0] || null
+    : null;
+  const hasTranslations = !!translatedText;
+
+  const [showOriginal, setShowOriginal] = useState(false);
+
+  const toggleTranslation = useCallback(() => {
+    setShowOriginal(prev => !prev);
+  }, []);
+
+  const isShowingTranslation = hasTranslations && !showOriginal;
 
   const openFullEmail = () => {
     const params = { conversationId: messageItem.conversationId, messageId: messageItem.id };
@@ -75,12 +91,17 @@ export const EmailBubble = (props: EmailBubbleProps) => {
     [isForwarded, linkLabel],
   );
 
+  const toggleTextColor =
+    props.variant === MESSAGE_VARIANTS.USER ? 'text-blue-200' : 'text-blue-700';
+
   return (
     <React.Fragment>
       {contentAttributes && <EmailMeta {...{ contentAttributes, sender }} />}
       <Animated.View style={[tailwind.style('flex  w-full')]}>
         <Animated.View style={tailwind.style('w-full')}>
-          {isOutgoingMarkdownEmail(messageItem) ? (
+          {isShowingTranslation ? (
+            <MarkdownBubble messageContent={translatedText} variant={props.variant} />
+          ) : isOutgoingMarkdownEmail(messageItem) ? (
             <React.Fragment>
               <MarkdownBubble messageContent={reply} variant={props.variant} />
               {!!quoted && (
@@ -117,6 +138,19 @@ export const EmailBubble = (props: EmailBubbleProps) => {
               onShouldStartLoadWithRequest={shouldLoadEmailRequest}
               onOpenWindow={({ nativeEvent }) => openEmailLink(nativeEvent.targetUrl)}
             />
+          )}
+          {hasTranslations && (
+            <Pressable onPress={toggleTranslation} hitSlop={4} accessibilityRole="button">
+              <Animated.Text
+                style={tailwind.style(
+                  'text-xs font-inter-420-20 tracking-[0.32px] pt-1',
+                  toggleTextColor,
+                )}>
+                {showOriginal
+                  ? i18n.t('CONVERSATION.VIEW_TRANSLATED')
+                  : i18n.t('CONVERSATION.VIEW_ORIGINAL')}
+              </Animated.Text>
+            </Pressable>
           )}
         </Animated.View>
         <MessageAttachments

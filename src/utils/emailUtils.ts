@@ -371,10 +371,10 @@ export const buildEmailHTML = (content: string, style: string): string => {
   const head = [
     `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
     '<meta name="viewport" content="width=device-width, user-scalable=no">',
-    `<style>body { margin: 0; padding: 0; }${style}</style>`,
   ].join('');
+  const appStyle = `<style>body { margin: 0; padding: 0; }${style}</style>`;
 
-  return `${doctype}${head}${content.slice(doctype.length)}`;
+  return `${doctype}${head}${content.slice(doctype.length)}${appStyle}`;
 };
 
 export const openEmailLink = (url: string): void => {

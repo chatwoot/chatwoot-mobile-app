@@ -285,20 +285,27 @@ describe('buildEmailHTML', () => {
 
   it('places the policy before the email content', () => {
     const content = '<html><head><style>p{}</style></head><body><p>Hello</p></body></html>';
-    const html = buildEmailHTML(content, 'img { max-width: 100%; }');
+    const html = buildEmailHTML(content, '');
 
     expect(html.indexOf('Content-Security-Policy')).toBeLessThan(html.indexOf(content));
-    expect(html.endsWith(content)).toBe(true);
-    expect(html).toContain(
-      '<style>body { margin: 0; padding: 0; }img { max-width: 100%; }</style>',
-    );
+  });
+
+  it('places the app styles after the email styles', () => {
+    const content =
+      '<html><head><style>img { max-width: none !important; }</style></head><body>Hi</body></html>';
+    const appStyle =
+      '<style>body { margin: 0; padding: 0; }img { max-width: 100% !important; }</style>';
+    const html = buildEmailHTML(content, 'img { max-width: 100% !important; }');
+
+    expect(html.endsWith(`${content}${appStyle}`)).toBe(true);
+    expect(html.lastIndexOf(appStyle)).toBeGreaterThan(html.indexOf('max-width: none'));
   });
 
   it('keeps a leading doctype ahead of the policy', () => {
     const html = buildEmailHTML('<!DOCTYPE html><html><body>Hi</body></html>', '');
 
     expect(html.startsWith('<!DOCTYPE html><meta http-equiv="Content-Security-Policy"')).toBe(true);
-    expect(html.endsWith('<html><body>Hi</body></html>')).toBe(true);
+    expect(html).toContain('<html><body>Hi</body></html>');
   });
 
   it('ignores a doctype that is not at the start', () => {

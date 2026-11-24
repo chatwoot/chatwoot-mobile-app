@@ -276,11 +276,12 @@ describe('buildEmailHTML', () => {
     expect(policy).toContain("form-action 'none'");
   });
 
-  it('keeps remote images and inline styles', () => {
+  it('keeps remote images, stylesheets and fonts', () => {
     const policy = policyOf(buildEmailHTML('<p>Hello</p>', ''));
 
     expect(policy).toContain('img-src http: https: data: cid:');
-    expect(policy).toContain("style-src 'unsafe-inline' https:");
+    expect(policy).toContain("style-src 'unsafe-inline' http: https: data:");
+    expect(policy).toContain('font-src http: https: data:');
   });
 
   it('places the policy before the email content', () => {

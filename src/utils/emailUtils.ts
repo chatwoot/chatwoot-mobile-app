@@ -323,8 +323,8 @@ const CONTENT_SECURITY_POLICY = [
   "base-uri 'none'",
   "form-action 'none'",
   'img-src http: https: data: cid:',
-  "style-src 'unsafe-inline' https:",
-  'font-src https: data:',
+  "style-src 'unsafe-inline' http: https: data:",
+  'font-src http: https: data:',
 ].join('; ');
 
 const DOCTYPE_PATTERN = /^\s*<!doctype[^>]*>/i;

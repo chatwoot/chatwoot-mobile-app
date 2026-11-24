@@ -328,7 +328,7 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 const VIEWPORT = '<meta name="viewport" content="width=device-width, user-scalable=no">';
-const DOCTYPE_PATTERN = /^\s*<!doctype[^>]*>/i;
+const DOCTYPE_PATTERN = /^(?:\s*<!--[^<>]*-->)*\s*<!doctype[^>]*>/i;
 const INITIAL_DOCUMENT_PATTERN = /^about:blank(#|$)/i;
 const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
 

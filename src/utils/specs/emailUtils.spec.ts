@@ -317,6 +317,28 @@ describe('buildEmailHTML', () => {
     expect(html).toContain('<html><body>Hi</body></html>');
   });
 
+  it('keeps leading comments and the doctype ahead of the policy', () => {
+    const html = buildEmailHTML(
+      '<!-- template -->\n<!DOCTYPE html><html><body>Hi</body></html>',
+      '',
+    );
+
+    expect(
+      html.startsWith(
+        '<!-- template -->\n<!DOCTYPE html><meta http-equiv="Content-Security-Policy"',
+      ),
+    ).toBe(true);
+  });
+
+  it.each(['<!--><p>Hi</p>--><!DOCTYPE html>', '<!-- a --!><p>Hi</p>--><!DOCTYPE html>'])(
+    'starts with the policy when a leading comment closes early in %s',
+    content => {
+      const html = buildEmailHTML(content, '');
+
+      expect(html.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true);
+    },
+  );
+
   it('ignores a doctype that is not at the start', () => {
     const html = buildEmailHTML('<p>Hi</p><!DOCTYPE html>', '');
 

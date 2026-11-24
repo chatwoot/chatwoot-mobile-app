@@ -298,8 +298,16 @@ describe('buildEmailHTML', () => {
       '<style>body { margin: 0; padding: 0; }img { max-width: 100% !important; }</style>';
     const html = buildEmailHTML(content, 'img { max-width: 100% !important; }');
 
-    expect(html.endsWith(`${content}${appStyle}`)).toBe(true);
+    expect(html.endsWith(appStyle)).toBe(true);
     expect(html.lastIndexOf(appStyle)).toBeGreaterThan(html.indexOf('max-width: none'));
+  });
+
+  it('places the app viewport after the email viewport', () => {
+    const emailViewport = '<meta name="viewport" content="width=600">';
+    const appViewport = '<meta name="viewport" content="width=device-width, user-scalable=no">';
+    const html = buildEmailHTML(`<html><head>${emailViewport}</head><body>Hi</body></html>`, '');
+
+    expect(html.lastIndexOf(appViewport)).toBeGreaterThan(html.indexOf(emailViewport));
   });
 
   it('keeps a leading doctype ahead of the policy', () => {

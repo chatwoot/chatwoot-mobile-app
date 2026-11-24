@@ -327,6 +327,7 @@ const CONTENT_SECURITY_POLICY = [
   'font-src http: https: data:',
 ].join('; ');
 
+const VIEWPORT = '<meta name="viewport" content="width=device-width, user-scalable=no">';
 const DOCTYPE_PATTERN = /^\s*<!doctype[^>]*>/i;
 const INITIAL_DOCUMENT_PATTERN = /^about:blank(#|$)/i;
 const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
@@ -368,13 +369,10 @@ export const buildEmailScript = (previewScript = '') => `
 
 export const buildEmailHTML = (content: string, style: string): string => {
   const doctype = content.match(DOCTYPE_PATTERN)?.[0] ?? '';
-  const head = [
-    `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
-    '<meta name="viewport" content="width=device-width, user-scalable=no">',
-  ].join('');
+  const head = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">${VIEWPORT}`;
   const appStyle = `<style>body { margin: 0; padding: 0; }${style}</style>`;
 
-  return `${doctype}${head}${content.slice(doctype.length)}${appStyle}`;
+  return `${doctype}${head}${content.slice(doctype.length)}${VIEWPORT}${appStyle}`;
 };
 
 export const openEmailLink = (url: string): void => {

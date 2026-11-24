@@ -111,6 +111,7 @@ export const EmailBubble = (props: EmailBubbleProps) => {
               autoManageStatusBarEnabled={false}
               originWhitelist={['*']}
               source={emailSource}
+              injectedJavaScriptBeforeContentLoaded={emailScript}
               injectedJavaScript={emailScript}
               onMessage={handleWebViewMessage}
               onShouldStartLoadWithRequest={shouldLoadEmailRequest}

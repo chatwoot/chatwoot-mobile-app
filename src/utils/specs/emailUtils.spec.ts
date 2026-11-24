@@ -236,6 +236,7 @@ describe('#buildEmailScript', () => {
   beforeEach(() => {
     postMessage.mockClear();
     Object.assign(window, { ReactNativeWebView: { postMessage } });
+    Reflect.deleteProperty(document, 'emailHeightReady');
   });
 
   it('hides a plain-text quote before wrapping the email for sizing', () => {

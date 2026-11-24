@@ -333,24 +333,35 @@ const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
 
 export const buildEmailScript = (previewScript = '') => `
   (function () {
-    try {
-      ${previewScript}
-    } catch (error) {}
-    var wrapper = document.createElement('div');
-    wrapper.style.display = 'flow-root';
-    while (document.body.firstChild) {
-      wrapper.appendChild(document.body.firstChild);
-    }
-    document.body.appendChild(wrapper);
-    var postHeight = function () {
-      var rect = wrapper.getBoundingClientRect();
-      window.ReactNativeWebView.postMessage(String(rect.top + rect.height));
+    var setup = function () {
+      if (document.emailHeightReady || !document.body) {
+        return;
+      }
+      document.emailHeightReady = true;
+      try {
+        ${previewScript}
+      } catch (error) {}
+      var wrapper = document.createElement('div');
+      wrapper.style.display = 'flow-root';
+      while (document.body.firstChild) {
+        wrapper.appendChild(document.body.firstChild);
+      }
+      document.body.appendChild(wrapper);
+      var postHeight = function () {
+        var rect = wrapper.getBoundingClientRect();
+        window.ReactNativeWebView.postMessage(String(rect.top + rect.height));
+      };
+      if (window.ResizeObserver) {
+        new ResizeObserver(postHeight).observe(wrapper);
+      }
+      window.addEventListener('load', postHeight);
+      postHeight();
     };
-    if (window.ResizeObserver) {
-      new ResizeObserver(postHeight).observe(wrapper);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', setup);
+    } else {
+      setup();
     }
-    window.addEventListener('load', postHeight);
-    postHeight();
   })();
   true;
 `;

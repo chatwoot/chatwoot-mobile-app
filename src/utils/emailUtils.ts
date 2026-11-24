@@ -1,5 +1,6 @@
 import { MESSAGE_TYPES } from '@/constants';
 import { Message } from '@/types';
+import { openURL } from '@/utils/urlUtils';
 
 const QUOTE_CLASS = 'cw-quote';
 const FULL_EMAIL_LINK_CLASS = 'cw-full-email-link';
@@ -313,3 +314,78 @@ export const buildEmailPreviewScript = (linkLabel: string) => String.raw`
     }
   })();
 `;
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'none'",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  'img-src https: data: cid:',
+  "style-src 'unsafe-inline' https:",
+  'font-src https: data:',
+].join('; ');
+
+const DOCTYPE_PATTERN = /^\s*<!doctype[^>]*>/i;
+const INITIAL_DOCUMENT_PATTERN = /^about:blank(#|$)/i;
+const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
+
+export const buildEmailScript = (previewScript = '') => `
+  (function () {
+    try {
+      ${previewScript}
+    } catch (error) {}
+    var wrapper = document.createElement('div');
+    wrapper.style.display = 'flow-root';
+    while (document.body.firstChild) {
+      wrapper.appendChild(document.body.firstChild);
+    }
+    document.body.appendChild(wrapper);
+    var postHeight = function () {
+      var rect = wrapper.getBoundingClientRect();
+      window.ReactNativeWebView.postMessage(String(rect.top + rect.height));
+    };
+    if (window.ResizeObserver) {
+      new ResizeObserver(postHeight).observe(wrapper);
+    }
+    window.addEventListener('load', postHeight);
+    postHeight();
+  })();
+  true;
+`;
+
+export const buildEmailHTML = (content: string, style: string): string => {
+  const doctype = content.match(DOCTYPE_PATTERN)?.[0] ?? '';
+  const head = [
+    `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
+    '<meta name="viewport" content="width=device-width, user-scalable=no">',
+    `<style>body { margin: 0; padding: 0; }${style}</style>`,
+  ].join('');
+
+  return `${doctype}${head}${content.slice(doctype.length)}`;
+};
+
+export const openEmailLink = (url: string): void => {
+  if (EXTERNAL_LINK_PATTERN.test(url)) {
+    openURL({ URL: url });
+  }
+};
+
+export const shouldLoadEmailRequest = ({
+  url,
+  isTopFrame,
+}: {
+  url: string;
+  isTopFrame?: boolean;
+}): boolean => {
+  if (INITIAL_DOCUMENT_PATTERN.test(url)) {
+    return true;
+  }
+
+  if (isTopFrame !== false) {
+    openEmailLink(url);
+  }
+
+  return false;
+};

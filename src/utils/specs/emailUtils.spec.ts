@@ -2,7 +2,20 @@
  * @jest-environment jsdom
  */
 import { Message } from '@/types';
-import { buildEmailPreviewScript, getEmailHtml, splitQuotedText } from '@/utils/emailUtils';
+import {
+  buildEmailHTML,
+  buildEmailPreviewScript,
+  buildEmailScript,
+  getEmailHtml,
+  openEmailLink,
+  shouldLoadEmailRequest,
+  splitQuotedText,
+} from '@/utils/emailUtils';
+import { openURL } from '@/utils/urlUtils';
+
+jest.mock('@/utils/urlUtils', () => ({
+  openURL: jest.fn(),
+}));
 
 describe('#splitQuotedText', () => {
   it('returns text without quotes as the reply', () => {
@@ -214,5 +227,136 @@ describe('#buildEmailPreviewScript', () => {
 
     expect(hasLink).toBe(false);
     expect(hiddenText).toBe('');
+  });
+});
+
+describe('#buildEmailScript', () => {
+  const postMessage = jest.fn();
+
+  beforeEach(() => {
+    postMessage.mockClear();
+    Object.assign(window, { ReactNativeWebView: { postMessage } });
+  });
+
+  it('hides a plain-text quote before wrapping the email for sizing', () => {
+    document.body.innerHTML =
+      'Please wait until Friday<br><br>&gt; Can we ship Monday?<br>&gt; Sam';
+    new Function(buildEmailScript(buildEmailPreviewScript('View full email')))();
+
+    expect(document.querySelector('.cw-full-email-link')).not.toBeNull();
+    expect(document.querySelector('.cw-quote')?.textContent).toContain('Can we ship Monday?');
+    expect(document.body.children).toHaveLength(1);
+    expect(postMessage).toHaveBeenCalled();
+  });
+
+  it('still sizes the email when the preview script fails', () => {
+    document.body.innerHTML = '<p>Hi</p>';
+    new Function(buildEmailScript('throw new Error("preview");'))();
+
+    expect(document.body.children).toHaveLength(1);
+    expect(postMessage).toHaveBeenCalled();
+  });
+});
+
+const policyOf = (html: string) =>
+  html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
+
+describe('buildEmailHTML', () => {
+  it('starts the document with a policy that blocks scripts, plugins, frames and forms', () => {
+    const html = buildEmailHTML('<p>Hello</p>', '');
+    const policy = policyOf(html);
+
+    expect(html.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true);
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("script-src 'none'");
+    expect(policy).toContain("object-src 'none'");
+    expect(policy).toContain("frame-src 'none'");
+    expect(policy).toContain("base-uri 'none'");
+    expect(policy).toContain("form-action 'none'");
+  });
+
+  it('keeps remote images and inline styles', () => {
+    const policy = policyOf(buildEmailHTML('<p>Hello</p>', ''));
+
+    expect(policy).toContain('img-src https: data: cid:');
+    expect(policy).toContain("style-src 'unsafe-inline' https:");
+  });
+
+  it('places the policy before the email content', () => {
+    const content = '<html><head><style>p{}</style></head><body><p>Hello</p></body></html>';
+    const html = buildEmailHTML(content, 'img { max-width: 100%; }');
+
+    expect(html.indexOf('Content-Security-Policy')).toBeLessThan(html.indexOf(content));
+    expect(html.endsWith(content)).toBe(true);
+    expect(html).toContain(
+      '<style>body { margin: 0; padding: 0; }img { max-width: 100%; }</style>',
+    );
+  });
+
+  it('keeps a leading doctype ahead of the policy', () => {
+    const html = buildEmailHTML('<!DOCTYPE html><html><body>Hi</body></html>', '');
+
+    expect(html.startsWith('<!DOCTYPE html><meta http-equiv="Content-Security-Policy"')).toBe(true);
+    expect(html.endsWith('<html><body>Hi</body></html>')).toBe(true);
+  });
+
+  it('ignores a doctype that is not at the start', () => {
+    const html = buildEmailHTML('<p>Hi</p><!DOCTYPE html>', '');
+
+    expect(html.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true);
+  });
+});
+
+describe('openEmailLink', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each(['https://chatwoot.com', 'http://chatwoot.com', 'mailto:hi@chatwoot.com', 'tel:12345'])(
+    'opens %s',
+    url => {
+      openEmailLink(url);
+
+      expect(openURL).toHaveBeenCalledWith({ URL: url });
+    },
+  );
+
+  it.each([
+    'javascript:alert(1)',
+    'data:text/html,<p>hi</p>',
+    'file:///etc/hosts',
+    'intent://scan#Intent;scheme=zxing;end',
+    'about:blank',
+  ])('ignores %s', url => {
+    openEmailLink(url);
+
+    expect(openURL).not.toHaveBeenCalled();
+  });
+});
+
+describe('shouldLoadEmailRequest', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each(['about:blank', 'about:blank#section'])('loads %s in place', url => {
+    expect(shouldLoadEmailRequest({ url, isTopFrame: true })).toBe(true);
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it('opens a link outside the bubble instead of navigating', () => {
+    expect(shouldLoadEmailRequest({ url: 'https://chatwoot.com', isTopFrame: true })).toBe(false);
+    expect(openURL).toHaveBeenCalledWith({ URL: 'https://chatwoot.com' });
+  });
+
+  it('blocks other schemes without opening them', () => {
+    expect(shouldLoadEmailRequest({ url: 'javascript:alert(1)', isTopFrame: true })).toBe(false);
+    expect(shouldLoadEmailRequest({ url: 'about:srcdoc', isTopFrame: true })).toBe(false);
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it('blocks frame loads without opening them', () => {
+    expect(shouldLoadEmailRequest({ url: 'https://chatwoot.com', isTopFrame: false })).toBe(false);
+    expect(openURL).not.toHaveBeenCalled();
   });
 });

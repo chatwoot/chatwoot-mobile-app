@@ -322,7 +322,7 @@ const CONTENT_SECURITY_POLICY = [
   "frame-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
-  'img-src https: data: cid:',
+  'img-src http: https: data: cid:',
   "style-src 'unsafe-inline' https:",
   'font-src https: data:',
 ].join('; ');

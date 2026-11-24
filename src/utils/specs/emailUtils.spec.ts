@@ -279,7 +279,7 @@ describe('buildEmailHTML', () => {
   it('keeps remote images and inline styles', () => {
     const policy = policyOf(buildEmailHTML('<p>Hello</p>', ''));
 
-    expect(policy).toContain('img-src https: data: cid:');
+    expect(policy).toContain('img-src http: https: data: cid:');
     expect(policy).toContain("style-src 'unsafe-inline' https:");
   });
 

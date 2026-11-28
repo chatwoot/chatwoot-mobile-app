@@ -1,9 +1,10 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useLayoutEffect, useMemo, useRef } from 'react';
 import { StyleSheet, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { TrueSheet, type SheetDetent } from '@lodev09/react-native-true-sheet';
 
 import { tailwind } from '@/theme';
+import { attachSheetHandle } from './attachSheetHandle';
 
 /**
  * Imperative API exposed to call sites. present/dismiss/resize mirror TrueSheet
@@ -78,8 +79,7 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
   const { height: windowHeight } = useWindowDimensions();
   const innerRef = useRef<TrueSheet>(null);
 
-  useImperativeHandle(
-    ref,
+  const handle = useMemo<SheetRef>(
     () => ({
       present: (index?: number) => {
         innerRef.current?.present(index).catch(noop);
@@ -93,6 +93,10 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
     }),
     [],
   );
+
+  // Not useImperativeHandle: several screens share one ref from RefsContext, and
+  // that would leave the ref null for the screen underneath once the top one unmounts.
+  useLayoutEffect(() => attachSheetHandle(ref, handle), [ref, handle]);
 
   const resolvedDetents: SheetDetent[] = detents
     ? detents

@@ -79,9 +79,21 @@ const sendMessageSlice = createSlice({
             state.drafts = {};
           }
           state.drafts[conversationId] = messageContent;
+          state.messageContent = '';
+        } else {
+          state.messageContent = messageContent;
         }
-        state.messageContent = messageContent;
       }
+    },
+    migrateLegacyDraft: (state, action: PayloadAction<number>) => {
+      const conversationId = action.payload;
+      if (!state.drafts) {
+        state.drafts = {};
+      }
+      if (conversationId && state.messageContent && state.drafts[conversationId] === undefined) {
+        state.drafts[conversationId] = state.messageContent;
+      }
+      state.messageContent = '';
     },
     clearDraft: (state, action: PayloadAction<number>) => {
       if (state.drafts) {
@@ -132,8 +144,17 @@ export const selectMessageContentByConversationId =
     if (!conversationId) {
       return state.sendMessage.messageContent || '';
     }
-    return state.sendMessage.drafts?.[conversationId] ?? '';
+    const drafts = state.sendMessage.drafts;
+    if (drafts && conversationId in drafts) {
+      return drafts[conversationId];
+    }
+    if (!drafts && state.sendMessage.messageContent) {
+      return state.sendMessage.messageContent;
+    }
+    return '';
   };
+export const selectHasLegacyDraft = (state: RootState) =>
+  Boolean(!state.sendMessage.drafts && state.sendMessage.messageContent);
 export const selectIsPrivateMessage = (state: RootState) => state.sendMessage.isPrivateMessage;
 export const selectAttachments = (state: RootState) => state.sendMessage.attachments;
 export const selectQuoteMessage = (state: RootState) => state.sendMessage.quoteMessage;
@@ -150,6 +171,7 @@ export const {
   updateEmailDraft,
   clearEmailRecipients,
   setMessageContent,
+  migrateLegacyDraft,
   clearDraft,
   togglePrivateMessage,
   updateAttachments,

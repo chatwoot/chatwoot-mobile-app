@@ -27,8 +27,10 @@ import { useAppDispatch, useAppSelector } from '@/hooks';
 import { MentionInput, MentionSuggestionsProps, Suggestion } from './mentions-input';
 import {
   setMessageContent,
+  migrateLegacyDraft,
   togglePrivateMessage,
   selectIsPrivateMessage,
+  selectHasLegacyDraft,
   selectQuoteMessageByConversationId,
   selectMessageContentByConversationId,
 } from '@/store/conversation/sendMessageSlice';
@@ -101,6 +103,13 @@ export const MessageTextInput = ({
   const { setAddMenuOptionSheetState, textInputRef, setIsTextInputFocused, conversationId } =
     useChatWindowContext();
   const messageContent = useAppSelector(selectMessageContentByConversationId(conversationId));
+  const hasLegacyDraft = useAppSelector(selectHasLegacyDraft);
+
+  useEffect(() => {
+    if (hasLegacyDraft && conversationId) {
+      dispatch(migrateLegacyDraft(conversationId));
+    }
+  }, [hasLegacyDraft, conversationId, dispatch]);
   const { height: windowHeight } = useWindowDimensions();
   const iosMaxHeight = Math.max(124, Math.round(windowHeight * 0.4));
 

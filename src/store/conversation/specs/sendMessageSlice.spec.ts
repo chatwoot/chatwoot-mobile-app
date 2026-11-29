@@ -4,6 +4,7 @@ import reducer, {
   updateEmailDraft,
   clearEmailRecipients,
   setMessageContent,
+  migrateLegacyDraft,
   clearDraft,
   togglePrivateMessage,
   updateAttachments,
@@ -14,6 +15,7 @@ import reducer, {
   selectDrafts,
   selectMessageContent,
   selectMessageContentByConversationId,
+  selectHasLegacyDraft,
   selectQuoteMessage,
   selectQuoteMessageByConversationId,
   selectEmailDraft,
@@ -53,12 +55,12 @@ describe('sendMessageSlice', () => {
       expect(state.drafts).toEqual({});
     });
 
-    it('should set message content and store draft under conversationId', () => {
+    it('should store draft under conversationId without leaking into messageContent', () => {
       const state = reducer(
         initialState,
         setMessageContent({ conversationId: 101, messageContent: 'Draft for conversation 101' }),
       );
-      expect(state.messageContent).toBe('Draft for conversation 101');
+      expect(state.messageContent).toBe('');
       expect(state.drafts[101]).toBe('Draft for conversation 101');
     });
 
@@ -97,6 +99,33 @@ describe('sendMessageSlice', () => {
         resetSentMessage({ conversationId: 303 }),
       );
       expect(resetState.messageContent).toBe('');
+    });
+
+    it('should select and migrate a persisted legacy draft without leaking it to other conversations', () => {
+      const legacyRehydratedState = {
+        emailDraft: emptyEmailDraft,
+        messageContent: 'Unsent pre-upgrade draft',
+        isPrivateMessage: false,
+        attachments: [],
+        quoteMessage: null,
+      } as unknown as Parameters<typeof reducer>[0];
+
+      const legacyRootState = { sendMessage: legacyRehydratedState } as unknown as RootState;
+      expect(selectHasLegacyDraft(legacyRootState)).toBe(true);
+      expect(selectMessageContentByConversationId(101)(legacyRootState)).toBe(
+        'Unsent pre-upgrade draft',
+      );
+
+      const migratedState = reducer(legacyRehydratedState, migrateLegacyDraft(101));
+      expect(migratedState.drafts).toEqual({ 101: 'Unsent pre-upgrade draft' });
+      expect(migratedState.messageContent).toBe('');
+
+      const migratedRootState = { sendMessage: migratedState } as unknown as RootState;
+      expect(selectHasLegacyDraft(migratedRootState)).toBe(false);
+      expect(selectMessageContentByConversationId(101)(migratedRootState)).toBe(
+        'Unsent pre-upgrade draft',
+      );
+      expect(selectMessageContentByConversationId(202)(migratedRootState)).toBe('');
     });
 
     it('should clear draft for a specific conversation using clearDraft', () => {

@@ -1,6 +1,6 @@
 import { Alert, Platform, Share } from 'react-native';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import FileViewer from 'react-native-file-viewer';
+import * as Sharing from 'expo-sharing';
 import i18n from '@/i18n';
 import { errorMessage } from './errorUtils';
 
@@ -54,12 +54,11 @@ export const downloadAndShareMedia = async (dataUrl: string, fileName?: string):
       await fs.mv(tempFilePath, localFilePath);
     }
 
+    const fileUrl = localFilePath.startsWith('file://') ? localFilePath : `file://${localFilePath}`;
+
     if (Platform.OS === 'android') {
-      await FileViewer.open(localFilePath, { showOpenWithDialog: true });
+      await Sharing.shareAsync(fileUrl);
     } else {
-      const fileUrl = localFilePath.startsWith('file://')
-        ? localFilePath
-        : `file://${localFilePath}`;
       await Share.share({ url: fileUrl });
     }
   } catch {

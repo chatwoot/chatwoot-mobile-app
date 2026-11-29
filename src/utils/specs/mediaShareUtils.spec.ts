@@ -1,6 +1,6 @@
 import { Platform, Share, Alert } from 'react-native';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import FileViewer from 'react-native-file-viewer';
+import * as Sharing from 'expo-sharing';
 import {
   generateUniqueFileName,
   getLocalFilePath,
@@ -24,8 +24,8 @@ jest.mock('react-native-blob-util', () => {
   };
 });
 
-jest.mock('react-native-file-viewer', () => ({
-  open: jest.fn().mockResolvedValue(undefined),
+jest.mock('expo-sharing', () => ({
+  shareAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
 describe('mediaShareUtils', () => {
@@ -67,7 +67,7 @@ describe('mediaShareUtils', () => {
       await downloadAndShareMedia('');
       expect(ReactNativeBlobUtil.fs.exists).not.toHaveBeenCalled();
       expect(Share.share).not.toHaveBeenCalled();
-      expect(FileViewer.open).not.toHaveBeenCalled();
+      expect(Sharing.shareAsync).not.toHaveBeenCalled();
     });
 
     it('downloads file if not cached and shares local file URI on iOS', async () => {
@@ -111,7 +111,7 @@ describe('mediaShareUtils', () => {
       }
     });
 
-    it('opens file via FileViewer with chooser dialog on Android', async () => {
+    it('shares local file URI via expo-sharing share intent on Android', async () => {
       const originalOS = Platform.OS;
       Platform.OS = 'android';
 
@@ -120,9 +120,8 @@ describe('mediaShareUtils', () => {
 
         await downloadAndShareMedia('https://chatwoot.com/video.mp4', 'video.mp4');
 
-        expect(FileViewer.open).toHaveBeenCalledWith(
-          expect.stringMatching(/^\/mock\/dir\/video_/),
-          { showOpenWithDialog: true },
+        expect(Sharing.shareAsync).toHaveBeenCalledWith(
+          expect.stringMatching(/^file:\/\/\/mock\/dir\/video_/),
         );
         expect(Share.share).not.toHaveBeenCalled();
       } finally {
@@ -142,9 +141,7 @@ describe('mediaShareUtils', () => {
 
       await downloadAndShareMedia('https://chatwoot.com/broken.png', 'broken.png');
 
-      expect(ReactNativeBlobUtil.fs.unlink).toHaveBeenCalledWith(
-        expect.stringMatching(/\.tmp$/),
-      );
+      expect(ReactNativeBlobUtil.fs.unlink).toHaveBeenCalledWith(expect.stringMatching(/\.tmp$/));
       expect(Share.share).toHaveBeenCalledWith({
         url: 'https://chatwoot.com/broken.png',
       });

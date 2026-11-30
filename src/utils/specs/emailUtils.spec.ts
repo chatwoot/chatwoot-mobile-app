@@ -250,9 +250,9 @@ describe('#buildEmailScript', () => {
     expect(postMessage).toHaveBeenCalled();
   });
 
-  it('sizes the email when it contains an element named emailHeightReady', () => {
+  it('sizes the email when it contains elements named like the setup flag', () => {
     document.body.innerHTML =
-      '<img name="emailHeightReady" src="https://example.com/a.png"><p>Hi</p>';
+      '<img name="cwEmailSetupDone" src="https://example.com/a.png"><a id="cwEmailSetupDone">x</a><p>Hi</p>';
     new Function(buildEmailScript())();
 
     expect(document.body.children).toHaveLength(1);

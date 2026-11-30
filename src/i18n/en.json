@@ -566,7 +566,13 @@
     "LOCATION": "Location",
     "COMPANY": "Company",
     "CONTACT_ATTRIBUTES": "Contact Attributes",
-    "VALUE_UNAVAILABLE": "Unavailable"
+    "VALUE_UNAVAILABLE": "Unavailable",
+    "SELECT_OPTION": "Select",
+    "CLEAR_OPTION": "Clear",
+    "COPY_VALUE": "Copy",
+    "SEARCH_OPTIONS": "Search %{count} options",
+    "ATTRIBUTE_UPDATED": "Contact attribute updated",
+    "ATTRIBUTE_UPDATE_ERROR": "Could not update the contact attribute. Try again."
   },
   "CONVERSATION_PARTICIPANTS": {
     "TITLE": "Participants",

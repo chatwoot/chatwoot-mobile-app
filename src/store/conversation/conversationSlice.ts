@@ -1,6 +1,7 @@
 import { createSlice, createEntityAdapter } from '@reduxjs/toolkit';
 import { Conversation } from '@/types/Conversation';
 import { conversationActions } from './conversationActions';
+import { contactActions } from '@/store/contact/contactActions';
 import { findPendingMessageIndex } from '@/utils/conversationUtils';
 
 import { CONTENT_TYPES, MESSAGE_TYPES } from '@/constants';
@@ -311,6 +312,19 @@ const conversationSlice = createSlice({
         if (conversation) {
           conversation.customAttributes = payload.customAttributes;
         }
+      })
+      .addCase(contactActions.updateCustomAttributes.fulfilled, (state, { payload }) => {
+        if (!payload) {
+          return;
+        }
+        Object.values(state.entities).forEach(conversation => {
+          if (conversation?.meta?.sender?.id === payload.id) {
+            conversation.meta.sender = {
+              ...conversation.meta.sender,
+              customAttributes: payload.customAttributes,
+            };
+          }
+        });
       })
       .addCase(conversationActions.muteConversation.fulfilled, (state, action) => {
         const { conversationId } = action.payload;

@@ -19,3 +19,15 @@ export interface ContactConversationPayload {
 export interface ContactConversationAPIResponse {
   payload: Conversation[];
 }
+
+export interface UpdateContactCustomAttributesPayload {
+  contactId: number;
+  customAttributes: Record<string, unknown>;
+}
+
+export interface ContactAPIResponse {
+  payload: {
+    custom_attributes?: Record<string, unknown>;
+    [key: string]: unknown;
+  };
+}

@@ -284,15 +284,16 @@ const BottomSheetContent = () => {
     }
   }, [canSendReply, opensOnCall, dispatch]);
 
-  // Quote and attachments stay per conversation
+  // The composer shares the chat's attachments
   useEffect(() => {
+    if (isComposer) return;
     const clearQuoteAndAttachments = () => {
       dispatch(setQuoteMessage(null));
       dispatch(resetAttachments());
     };
     clearQuoteAndAttachments();
     return clearQuoteAndAttachments;
-  }, [conversationId, dispatch]);
+  }, [conversationId, isComposer, dispatch]);
 
   const derivedAddMenuOptionStateValue = useDerivedValue<number>(() => {
     return isAddMenuOptionSheetOpen

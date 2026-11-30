@@ -236,7 +236,6 @@ describe('#buildEmailScript', () => {
   beforeEach(() => {
     postMessage.mockClear();
     Object.assign(window, { ReactNativeWebView: { postMessage } });
-    Reflect.deleteProperty(document, 'emailHeightReady');
   });
 
   it('hides a plain-text quote before wrapping the email for sizing', () => {
@@ -246,6 +245,15 @@ describe('#buildEmailScript', () => {
 
     expect(document.querySelector('.cw-full-email-link')).not.toBeNull();
     expect(document.querySelector('.cw-quote')?.textContent).toContain('Can we ship Monday?');
+    expect(document.body.children).toHaveLength(1);
+    expect(postMessage).toHaveBeenCalled();
+  });
+
+  it('sizes the email when it contains an element named emailHeightReady', () => {
+    document.body.innerHTML =
+      '<img name="emailHeightReady" src="https://example.com/a.png"><p>Hi</p>';
+    new Function(buildEmailScript())();
+
     expect(document.body.children).toHaveLength(1);
     expect(postMessage).toHaveBeenCalled();
   });
@@ -263,6 +271,15 @@ const policyOf = (html: string) =>
   html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
 
 describe('buildEmailHTML', () => {
+  it('removes refresh meta tags from the email', () => {
+    const content =
+      '<html><head><meta http-equiv="refresh" content="0;url=https://example.com"><META HTTP-EQUIV=Refresh CONTENT="1; URL=tel:123"><meta charset="utf-8"></head><body>Hi</body></html>';
+    const html = buildEmailHTML(content, '');
+
+    expect(html).not.toMatch(/refresh/i);
+    expect(html).toContain('<meta charset="utf-8">');
+  });
+
   it('starts the document with a policy that blocks scripts, plugins, frames and forms', () => {
     const html = buildEmailHTML('<p>Hello</p>', '');
     const policy = policyOf(html);

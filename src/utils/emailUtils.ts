@@ -331,14 +331,16 @@ const APP_VIEWPORT = 'width=device-width, user-scalable=no';
 const DOCTYPE_PATTERN = /^(?:\s*<!--[^<>]*-->)*\s*<!doctype[^>]*>/i;
 const INITIAL_DOCUMENT_PATTERN = /^about:blank(#|$)/i;
 const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
+const META_REFRESH_PATTERN = /<meta\b[^>]*http-equiv\s*=\s*["']?\s*refresh[^>]*>/gi;
 
 export const buildEmailScript = (previewScript = '') => `
   (function () {
+    var ready = false;
     var setup = function () {
-      if (document.emailHeightReady || !document.body) {
+      if (ready || !document.body) {
         return;
       }
-      document.emailHeightReady = true;
+      ready = true;
       try {
         ${previewScript}
       } catch (error) {}
@@ -367,7 +369,12 @@ export const buildEmailScript = (previewScript = '') => `
   true;
 `;
 
-export const buildEmailHTML = (content: string, style: string, viewport = APP_VIEWPORT): string => {
+export const buildEmailHTML = (
+  rawContent: string,
+  style: string,
+  viewport = APP_VIEWPORT,
+): string => {
+  const content = rawContent.replace(META_REFRESH_PATTERN, '');
   const doctype = content.match(DOCTYPE_PATTERN)?.[0] ?? '';
   const viewportMeta = `<meta name="viewport" content="${viewport}">`;
   const head = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">${viewportMeta}`;

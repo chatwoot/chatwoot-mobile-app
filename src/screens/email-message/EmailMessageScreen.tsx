@@ -2,7 +2,6 @@ import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
 
@@ -19,23 +18,21 @@ import { MarkdownBubble } from '@/screens/chat-screen/components/message-compone
 import { getMessagesByConversationId } from '@/store/conversation/conversationSelectors';
 import { CloseIcon } from '@/svg-icons';
 import { IOS_DESIGN } from '@/utils';
-import { getEmailHtml, getEmailStyle, isOutgoingMarkdownEmail } from '@/utils/emailUtils';
-import { openURL } from '@/utils/urlUtils';
+import {
+  buildEmailHTML,
+  getEmailHtml,
+  getEmailStyle,
+  isOutgoingMarkdownEmail,
+  openEmailLink,
+  shouldLoadEmailRequest,
+} from '@/utils/emailUtils';
 
 type EmailMessageScreenProps = {
   paneParams?: EmailColumnParams;
 };
 
-const LOCAL_URL = /^(about:|data:)/;
 const EMAIL_BACKGROUND = '#ffffff';
-
-const handleLinkRequest = (request: ShouldStartLoadRequest) => {
-  if (LOCAL_URL.test(request.url)) {
-    return true;
-  }
-  openURL({ URL: request.url });
-  return false;
-};
+const EMAIL_VIEWPORT = 'width=device-width, initial-scale=1';
 
 const EmailMessageScreen = ({ paneParams }: EmailMessageScreenProps = {}) => {
   const tailwind = useTailwind();
@@ -72,14 +69,17 @@ const EmailMessageScreen = ({ paneParams }: EmailMessageScreenProps = {}) => {
         <WebView
           style={[tailwind.style('flex-1'), { backgroundColor: EMAIL_BACKGROUND }]}
           originWhitelist={['*']}
+          javaScriptEnabled={false}
           forceDarkOn={false}
           autoManageStatusBarEnabled={false}
-          onShouldStartLoadWithRequest={handleLinkRequest}
+          onShouldStartLoadWithRequest={shouldLoadEmailRequest}
+          onOpenWindow={({ nativeEvent }) => openEmailLink(nativeEvent.targetUrl)}
           source={{
-            html: `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${getEmailStyle(
-              message,
-              tailwind.isDark,
-            )} body { margin: 0; padding: 12px 16px 40px; }</style>${getEmailHtml(message)}`,
+            html: buildEmailHTML(
+              getEmailHtml(message),
+              `${getEmailStyle(message, tailwind.isDark)} body { padding: 12px 16px 40px; }`,
+              EMAIL_VIEWPORT,
+            ),
           }}
         />
       </View>

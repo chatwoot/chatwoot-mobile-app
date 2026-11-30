@@ -310,6 +310,13 @@ describe('buildEmailHTML', () => {
     expect(html.lastIndexOf(appViewport)).toBeGreaterThan(html.indexOf(emailViewport));
   });
 
+  it('uses the given viewport', () => {
+    const html = buildEmailHTML('<p>Hi</p>', '', 'width=device-width, initial-scale=1');
+
+    expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
+    expect(html).not.toContain('user-scalable=no');
+  });
+
   it('keeps a leading doctype ahead of the policy', () => {
     const html = buildEmailHTML('<!DOCTYPE html><html><body>Hi</body></html>', '');
 

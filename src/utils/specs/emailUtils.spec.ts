@@ -239,15 +239,35 @@ describe('#buildEmailScript', () => {
     Object.assign(window, { ReactNativeWebView: { postMessage } });
   });
 
-  it('hides a plain-text quote before wrapping the email for sizing', () => {
+  const bodyChildTags = () => Array.from(document.body.children).map(child => child.tagName);
+
+  it('hides a plain-text quote before sizing the email', () => {
     document.body.innerHTML =
       'Please wait until Friday<br><br>&gt; Can we ship Monday?<br>&gt; Sam';
     new Function(buildEmailScript(buildEmailPreviewScript('View full email')))();
 
-    expect(document.querySelector('.cw-full-email-link')).not.toBeNull();
+    expect(document.querySelector('.cw-full-email-link')?.parentElement).toBe(document.body);
+    expect(document.querySelector('.cw-quote')?.parentElement).toBe(document.body);
     expect(document.querySelector('.cw-quote')?.textContent).toContain('Can we ship Monday?');
-    expect(document.body.children).toHaveLength(1);
     expect(postMessage).toHaveBeenCalled();
+  });
+
+  it('sizes the email without moving its elements out of the body', () => {
+    document.body.innerHTML = '<table><tr><td>Hi</td></tr></table><div>Thanks</div>';
+    new Function(buildEmailScript())();
+
+    expect(bodyChildTags()).toEqual(['TABLE', 'DIV']);
+    expect(document.querySelector('body > table')).not.toBeNull();
+    expect(document.body.style.display).toBe('flow-root');
+    expect(postMessage).toHaveBeenCalled();
+  });
+
+  it('sizes the email by its content when the email sets a full-height body', () => {
+    document.body.innerHTML = '<p>Hi</p>';
+    new Function(buildEmailScript())();
+
+    expect(document.body.style.getPropertyValue('height')).toBe('auto');
+    expect(document.body.style.getPropertyPriority('height')).toBe('important');
   });
 
   it('sizes the email when it contains elements named like the setup flag', () => {
@@ -255,7 +275,7 @@ describe('#buildEmailScript', () => {
       '<img name="cwEmailSetupDone" src="https://example.com/a.png"><a id="cwEmailSetupDone">x</a><p>Hi</p>';
     new Function(buildEmailScript())();
 
-    expect(document.body.children).toHaveLength(1);
+    expect(bodyChildTags()).toEqual(['IMG', 'A', 'P']);
     expect(postMessage).toHaveBeenCalled();
   });
 
@@ -264,17 +284,18 @@ describe('#buildEmailScript', () => {
       'Please wait until Friday<br><br>&gt; Can we ship Monday?<br>&gt; Sam';
     const script = buildEmailScript(buildEmailPreviewScript('View full email'));
     new Function(script)();
+    postMessage.mockClear();
     new Function(script)();
 
     expect(document.querySelectorAll('.cw-full-email-link')).toHaveLength(1);
-    expect(document.body.children).toHaveLength(1);
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   it('still sizes the email when the preview script fails', () => {
     document.body.innerHTML = '<p>Hi</p>';
     new Function(buildEmailScript('throw new Error("preview");'))();
 
-    expect(document.body.children).toHaveLength(1);
+    expect(bodyChildTags()).toEqual(['P']);
     expect(postMessage).toHaveBeenCalled();
   });
 });
@@ -297,6 +318,58 @@ describe('buildEmailHTML', () => {
       '<html><head><meta http-equiv="&#114;efresh" content="0;url=https://example.com"></head><body>Hi</body></html>';
 
     expect(buildEmailHTML(content, '')).not.toContain('url=https://example.com');
+  });
+
+  it('removes a refresh meta tag with a quoted > before http-equiv', () => {
+    const content =
+      '<meta name="x>y" http-equiv="refresh" content="0;url=https://example.com"><p>Hi</p>';
+    const html = buildEmailHTML(content, '');
+
+    expect(html).not.toMatch(/refresh|example\.com/i);
+    expect(html).toContain('<p>Hi</p>');
+  });
+
+  it('removes a refresh meta tag with single-quoted values', () => {
+    const content =
+      "<meta name='x>y' http-equiv='refresh' content='0;url=https://example.com'><p>Hi</p>";
+    const html = buildEmailHTML(content, '');
+
+    expect(html).not.toMatch(/refresh|example\.com/i);
+    expect(html).toContain('<p>Hi</p>');
+  });
+
+  it('removes a refresh meta tag with unquoted values', () => {
+    const content = '<meta content=0;url=https://example.com name=x"y http-equiv=refresh><p>Hi</p>';
+    const html = buildEmailHTML(content, '');
+
+    expect(html).not.toMatch(/refresh|example\.com/i);
+    expect(html).toContain('<p>Hi</p>');
+  });
+
+  it('removes a refresh meta tag that only forms after another is removed', () => {
+    const content =
+      '<me<meta http-equiv=x>ta http-equiv=refresh content=0;url=https://example.com><p>Hi</p>';
+    const html = buildEmailHTML(content, '');
+
+    expect(html).not.toMatch(/refresh|example\.com/i);
+    expect(html).toContain('<p>Hi</p>');
+  });
+
+  it('removes an unclosed refresh meta tag at the end of the email', () => {
+    const content = '<p>Hi</p><meta http-equiv=refresh content="0;url=https://example.com';
+    const html = buildEmailHTML(content, '');
+
+    expect(html).not.toMatch(/refresh|example\.com/i);
+    expect(html).toContain('<p>Hi</p><meta name="viewport"');
+  });
+
+  it('keeps meta tags without http-equiv', () => {
+    const content = '<meta charset="utf-8"><meta name="description" content="a > b"><p>Hi</p>';
+    const html = buildEmailHTML(content, '');
+
+    expect(html).toContain(
+      '<meta charset="utf-8"><meta name="description" content="a > b"><p>Hi</p>',
+    );
   });
 
   it('starts the document with a policy that blocks scripts, plugins, frames and forms', () => {

@@ -331,7 +331,80 @@ const APP_VIEWPORT = 'width=device-width, user-scalable=no';
 const DOCTYPE_PATTERN = /^(?:\s*<!--[^<>]*-->)*\s*<!doctype[^>]*>/i;
 const INITIAL_DOCUMENT_PATTERN = /^about:blank(#|$)/i;
 const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
-const META_HTTP_EQUIV_PATTERN = /<meta\b[^>]*\bhttp-equiv\b[^>]*>/gi;
+const HTTP_EQUIV_PATTERN = /http-equiv/i;
+const HTML_SPACE_PATTERN = /[\t\n\f\r ]/;
+const ATTRIBUTE_NAME_END_PATTERN = /[\t\n\f\r />=]/;
+
+const findTagEnd = (html: string, from: number): number => {
+  let index = from;
+  let afterName = false;
+  while (index < html.length) {
+    const char = html[index];
+    if (char === '>') {
+      return index + 1;
+    }
+    if (HTML_SPACE_PATTERN.test(char)) {
+      index += 1;
+    } else if (char === '/') {
+      afterName = false;
+      index += 1;
+    } else if (char === '=' && afterName) {
+      index += 1;
+      while (index < html.length && HTML_SPACE_PATTERN.test(html[index])) {
+        index += 1;
+      }
+      const quote = html[index];
+      if (quote === '"' || quote === "'") {
+        const close = html.indexOf(quote, index + 1);
+        if (close === -1) {
+          return html.length;
+        }
+        index = close + 1;
+      } else {
+        while (
+          index < html.length &&
+          html[index] !== '>' &&
+          !HTML_SPACE_PATTERN.test(html[index])
+        ) {
+          index += 1;
+        }
+      }
+      afterName = false;
+    } else {
+      index += 1;
+      while (index < html.length && !ATTRIBUTE_NAME_END_PATTERN.test(html[index])) {
+        index += 1;
+      }
+      afterName = true;
+    }
+  }
+  return html.length;
+};
+
+const removeHttpEquivMetaTagsOnce = (html: string): string => {
+  const tagStart = /<meta[\t\n\f\r />]/gi;
+  let output = '';
+  let cursor = 0;
+  for (let match = tagStart.exec(html); match; match = tagStart.exec(html)) {
+    const end = findTagEnd(html, match.index + '<meta'.length);
+    if (HTTP_EQUIV_PATTERN.test(html.slice(match.index, end))) {
+      output += html.slice(cursor, match.index);
+      cursor = end;
+    }
+    tagStart.lastIndex = end;
+  }
+  return output + html.slice(cursor);
+};
+
+const removeHttpEquivMetaTags = (html: string): string => {
+  let previous = html;
+  let current = removeHttpEquivMetaTagsOnce(html);
+  while (current !== previous) {
+    previous = current;
+    current = removeHttpEquivMetaTagsOnce(current);
+  }
+  return current;
+};
 
 export const buildEmailScript = (previewScript = '') => `
   (function () {
@@ -343,18 +416,16 @@ export const buildEmailScript = (previewScript = '') => `
       try {
         ${previewScript}
       } catch (error) {}
-      var wrapper = document.createElement('div');
-      wrapper.style.display = 'flow-root';
-      while (document.body.firstChild) {
-        wrapper.appendChild(document.body.firstChild);
-      }
-      document.body.appendChild(wrapper);
+      var body = document.body;
+      body.style.display = 'flow-root';
+      body.style.setProperty('height', 'auto', 'important');
+      body.style.setProperty('min-height', '0', 'important');
       var postHeight = function () {
-        var rect = wrapper.getBoundingClientRect();
+        var rect = body.getBoundingClientRect();
         window.ReactNativeWebView.postMessage(String(rect.top + rect.height));
       };
       if (window.ResizeObserver) {
-        new ResizeObserver(postHeight).observe(wrapper);
+        new ResizeObserver(postHeight).observe(body);
       }
       window.addEventListener('load', postHeight);
       postHeight();
@@ -373,7 +444,7 @@ export const buildEmailHTML = (
   style: string,
   viewport = APP_VIEWPORT,
 ): string => {
-  const content = rawContent.replace(META_HTTP_EQUIV_PATTERN, '');
+  const content = removeHttpEquivMetaTags(rawContent);
   const doctype = content.match(DOCTYPE_PATTERN)?.[0] ?? '';
   const viewportMeta = `<meta name="viewport" content="${viewport}">`;
   const head = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">${viewportMeta}`;

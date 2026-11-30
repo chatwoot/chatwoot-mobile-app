@@ -331,16 +331,15 @@ const APP_VIEWPORT = 'width=device-width, user-scalable=no';
 const DOCTYPE_PATTERN = /^(?:\s*<!--[^<>]*-->)*\s*<!doctype[^>]*>/i;
 const INITIAL_DOCUMENT_PATTERN = /^about:blank(#|$)/i;
 const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
-const META_REFRESH_PATTERN = /<meta\b[^>]*http-equiv\s*=\s*["']?\s*refresh[^>]*>/gi;
+const META_HTTP_EQUIV_PATTERN = /<meta\b[^>]*\bhttp-equiv\b[^>]*>/gi;
 
 export const buildEmailScript = (previewScript = '') => `
   (function () {
-    var ready = false;
     var setup = function () {
-      if (ready || !document.body) {
+      if (window.cwEmailSetupDone === true || !document.body) {
         return;
       }
-      ready = true;
+      window.cwEmailSetupDone = true;
       try {
         ${previewScript}
       } catch (error) {}
@@ -374,7 +373,7 @@ export const buildEmailHTML = (
   style: string,
   viewport = APP_VIEWPORT,
 ): string => {
-  const content = rawContent.replace(META_REFRESH_PATTERN, '');
+  const content = rawContent.replace(META_HTTP_EQUIV_PATTERN, '');
   const doctype = content.match(DOCTYPE_PATTERN)?.[0] ?? '';
   const viewportMeta = `<meta name="viewport" content="${viewport}">`;
   const head = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">${viewportMeta}`;

@@ -235,6 +235,7 @@ describe('#buildEmailScript', () => {
 
   beforeEach(() => {
     postMessage.mockClear();
+    Reflect.deleteProperty(window, 'cwEmailSetupDone');
     Object.assign(window, { ReactNativeWebView: { postMessage } });
   });
 
@@ -258,6 +259,17 @@ describe('#buildEmailScript', () => {
     expect(postMessage).toHaveBeenCalled();
   });
 
+  it('runs the setup once when the script is injected twice', () => {
+    document.body.innerHTML =
+      'Please wait until Friday<br><br>&gt; Can we ship Monday?<br>&gt; Sam';
+    const script = buildEmailScript(buildEmailPreviewScript('View full email'));
+    new Function(script)();
+    new Function(script)();
+
+    expect(document.querySelectorAll('.cw-full-email-link')).toHaveLength(1);
+    expect(document.body.children).toHaveLength(1);
+  });
+
   it('still sizes the email when the preview script fails', () => {
     document.body.innerHTML = '<p>Hi</p>';
     new Function(buildEmailScript('throw new Error("preview");'))();
@@ -278,6 +290,13 @@ describe('buildEmailHTML', () => {
 
     expect(html).not.toMatch(/refresh/i);
     expect(html).toContain('<meta charset="utf-8">');
+  });
+
+  it('removes refresh meta tags with encoded values', () => {
+    const content =
+      '<html><head><meta http-equiv="&#114;efresh" content="0;url=https://example.com"></head><body>Hi</body></html>';
+
+    expect(buildEmailHTML(content, '')).not.toContain('url=https://example.com');
   });
 
   it('starts the document with a policy that blocks scripts, plugins, frames and forms', () => {

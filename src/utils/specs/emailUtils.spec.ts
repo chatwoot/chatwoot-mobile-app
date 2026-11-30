@@ -313,6 +313,14 @@ describe('buildEmailHTML', () => {
     expect(html).toContain('<meta charset="utf-8">');
   });
 
+  it('neutralises meta tags in content that keeps forming new ones', () => {
+    const nested =
+      '<me<me<me<meta http-equiv=x>ta http-equiv=x>ta http-equiv=x>ta http-equiv=refresh content="0;url=https://example.com">';
+    const html = buildEmailHTML(`<html><head>${nested}</head><body>Hi</body></html>`, '');
+
+    expect(html).not.toMatch(/<meta[^>]*refresh/i);
+  });
+
   it('removes refresh meta tags with encoded values', () => {
     const content =
       '<html><head><meta http-equiv="&#114;efresh" content="0;url=https://example.com"></head><body>Hi</body></html>';

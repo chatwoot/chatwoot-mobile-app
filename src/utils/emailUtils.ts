@@ -396,14 +396,19 @@ const removeHttpEquivMetaTagsOnce = (html: string): string => {
   return output + html.slice(cursor);
 };
 
+const MAX_META_PASSES = 3;
+const META_OPEN_PATTERN = /<meta/gi;
+
 const removeHttpEquivMetaTags = (html: string): string => {
-  let previous = html;
-  let current = removeHttpEquivMetaTagsOnce(html);
-  while (current !== previous) {
-    previous = current;
-    current = removeHttpEquivMetaTagsOnce(current);
+  let current = html;
+  for (let pass = 0; pass < MAX_META_PASSES; pass += 1) {
+    const next = removeHttpEquivMetaTagsOnce(current);
+    if (next === current) {
+      return current;
+    }
+    current = next;
   }
-  return current;
+  return current.replace(META_OPEN_PATTERN, '&lt;meta');
 };
 
 export const buildEmailScript = (previewScript = '') => `

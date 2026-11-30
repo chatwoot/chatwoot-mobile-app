@@ -351,6 +351,11 @@ const SettingsScreen = () => {
     },
   ];
 
+  // The in-app widget only renders when both variables are set; without them the row did nothing.
+  const hasChatWidget = Boolean(
+    process.env.EXPO_PUBLIC_CHATWOOT_WEBSITE_TOKEN && process.env.EXPO_PUBLIC_CHATWOOT_BASE_URL,
+  );
+
   const supportList: GenericListType[] = [
     {
       hasChevron: true,
@@ -360,14 +365,18 @@ const SettingsScreen = () => {
       subtitleType: 'light',
       onPressListItem: openHelpCenter,
     },
-    {
-      hasChevron: true,
-      title: i18n.t('SETTINGS.CHAT_WITH_US'),
-      icon: <ChatwootIcon />,
-      subtitle: '',
-      subtitleType: 'light',
-      onPressListItem: () => toggleWidget(true),
-    },
+    ...(hasChatWidget
+      ? [
+          {
+            hasChevron: true,
+            title: i18n.t('SETTINGS.CHAT_WITH_US'),
+            icon: <ChatwootIcon />,
+            subtitle: '',
+            subtitleType: 'light' as const,
+            onPressListItem: () => toggleWidget(true),
+          },
+        ]
+      : []),
   ];
 
   const listContent = (
@@ -484,19 +493,17 @@ const SettingsScreen = () => {
         <BottomSheetHeader headerText={i18n.t('SETTINGS.DEBUG_ACTIONS')} />
         <DebugActions />
       </Sheet>
-      {!!process.env.EXPO_PUBLIC_CHATWOOT_WEBSITE_TOKEN &&
-        !!process.env.EXPO_PUBLIC_CHATWOOT_BASE_URL &&
-        !!showWidget && (
-          <ChatWootWidget
-            websiteToken={process.env.EXPO_PUBLIC_CHATWOOT_WEBSITE_TOKEN}
-            locale="en"
-            baseUrl={process.env.EXPO_PUBLIC_CHATWOOT_BASE_URL}
-            closeModal={() => toggleWidget(false)}
-            isModalVisible={showWidget}
-            user={userDetails}
-            customAttributes={customAttributes}
-          />
-        )}
+      {hasChatWidget && showWidget && (
+        <ChatWootWidget
+          websiteToken={process.env.EXPO_PUBLIC_CHATWOOT_WEBSITE_TOKEN!}
+          locale="en"
+          baseUrl={process.env.EXPO_PUBLIC_CHATWOOT_BASE_URL!}
+          closeModal={() => toggleWidget(false)}
+          isModalVisible={showWidget}
+          user={userDetails}
+          customAttributes={customAttributes}
+        />
+      )}
     </SafeAreaView>
   );
 

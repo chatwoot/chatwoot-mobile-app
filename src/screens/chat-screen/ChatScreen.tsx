@@ -16,8 +16,8 @@ import { ChatWindowProvider, useChatWindowContext, useRefsContext } from '@/cont
 import { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 import {
   selectConversationById,
-  selectConversationFetching,
   selectConversationError,
+  selectConversationFetching,
 } from '@/store/conversation/conversationSelectors';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { selectCurrentUserAccountId } from '@/store/auth/authSelectors';
@@ -39,8 +39,8 @@ import { WhatsAppTemplatesList } from './components/whatsapp-templates';
 import { macroActions } from '@/store/macro/macroActions';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import { IOS_DESIGN, useIsSplitLayout, useSideTabBarLayout } from '@/utils';
-import { handOffToSplitView } from '@/navigation/split/splitHandoff';
-import { SideToolbarProvider } from '@/context';
+import { getUnfoldHandoff, handOffToSplitView } from '@/navigation/split/splitHandoff';
+import { ChatRefsProvider, SideToolbarProvider } from '@/context';
 import { SideToolbarSlot } from '@/navigation/tabs/SideToolbarSlot';
 import { PaneErrorState } from './PaneErrorState';
 
@@ -132,8 +132,8 @@ const ChatScreen = (props: ChatScreenProps) => {
   const { conversationId, primaryActorId, primaryActorType } = props.route.params;
   const dispatch = useAppDispatch();
 
-  const conversationFetching = useAppSelector(state => selectConversationFetching(state));
   const conversationError = useAppSelector(state => selectConversationError(state));
+  const conversationFetching = useAppSelector(state => selectConversationFetching(state));
   const conversation = useAppSelector(state => selectConversationById(state, conversationId));
   const accountId = useAppSelector(selectCurrentUserAccountId);
 
@@ -170,17 +170,23 @@ const ChatScreen = (props: ChatScreenProps) => {
   // Unfolding hands chat to split view.
   const isSplitLayout = useIsSplitLayout();
   const wasSplitLayout = useRef(isSplitLayout);
+  const senderId = conversation?.meta?.sender?.id;
   useEffect(() => {
     const unfolded = !wasSplitLayout.current && isSplitLayout;
     wasSplitLayout.current = isSplitLayout;
     if (!unfolded || isInDetailPane || !navigation.isFocused()) return;
-    handOffToSplitView(conversationId);
+    const { returnsToSplitView, contactId } = getUnfoldHandoff(
+      props.navigation.getState().routes,
+      senderId,
+    );
+    handOffToSplitView(conversationId, contactId);
     // Pop next frame; option applies later.
     navigation.setOptions({ animation: 'none' });
     requestAnimationFrame(() => {
-      if (navigation.canGoBack()) navigation.dispatch(StackActions.pop());
+      if (returnsToSplitView) navigation.dispatch(StackActions.popToTop());
+      else if (navigation.canGoBack()) navigation.dispatch(StackActions.pop());
     });
-  }, [isSplitLayout, conversationId, isInDetailPane, navigation]);
+  }, [isSplitLayout, conversationId, senderId, isInDetailPane, navigation, props.navigation]);
 
   const handleBackPress = () => {
     if (navigation.canGoBack()) {
@@ -208,17 +214,21 @@ const ChatScreen = (props: ChatScreenProps) => {
         <ActionBottomSheet />
       </SafeAreaView>
     );
-    if (!isInDetailPane && sideTabBar) {
-      return (
-        <SideToolbarProvider>
-          <Animated.View style={tailwind.style('flex-1')}>
-            {screen}
-            <SideToolbarSlot />
-          </Animated.View>
-        </SideToolbarProvider>
-      );
-    }
-    return screen;
+    if (isInDetailPane) return screen;
+    return (
+      <ChatRefsProvider>
+        {sideTabBar ? (
+          <SideToolbarProvider>
+            <Animated.View style={tailwind.style('flex-1')}>
+              {screen}
+              <SideToolbarSlot />
+            </Animated.View>
+          </SideToolbarProvider>
+        ) : (
+          screen
+        )}
+      </ChatRefsProvider>
+    );
   }
 
   if (conversationFetching) {
@@ -230,7 +240,7 @@ const ChatScreen = (props: ChatScreenProps) => {
     );
   }
 
-  if ((conversationError || !conversation) && isInDetailPane) {
+  if (conversationError && isInDetailPane) {
     return (
       <PaneErrorState
         title={conversationError || i18n.t('CONVERSATION.NOT_FOUND.TITLE')}
@@ -240,7 +250,7 @@ const ChatScreen = (props: ChatScreenProps) => {
     );
   }
 
-  if ((conversationError || !conversation) && IOS_DESIGN) {
+  if (conversationError && IOS_DESIGN) {
     return (
       <SafeAreaView edges={['top', 'left', 'right']} style={tailwind.style('flex-1 bg-gray-50')}>
         <PaneErrorState
@@ -252,7 +262,7 @@ const ChatScreen = (props: ChatScreenProps) => {
     );
   }
 
-  if (conversationError || !conversation) {
+  if (conversationError) {
     return (
       <SafeAreaView
         edges={isInDetailPane ? ['top'] : ['top', 'left', 'right']}
@@ -295,7 +305,13 @@ const ChatScreen = (props: ChatScreenProps) => {
       </SafeAreaView>
     );
   }
-  return null;
+
+  return (
+    <Animated.View
+      style={tailwind.style('flex-1 items-center justify-center', `pb-[${TAB_BAR_HEIGHT}px]`)}>
+      <ActivityIndicator />
+    </Animated.View>
+  );
 };
 
 export default ChatScreen;

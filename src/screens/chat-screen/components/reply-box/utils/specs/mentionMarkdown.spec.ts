@@ -1,3 +1,4 @@
+import { getMentionValue, parseValue } from '../../mentions-input';
 import { getTeamMentionId, toMentionMarkdown } from '../mentionMarkdown';
 
 describe('toMentionMarkdown', () => {
@@ -33,5 +34,29 @@ describe('toMentionMarkdown', () => {
   it('leaves mentions with an unknown id untouched', () => {
     const content = '@[Someone](abc)';
     expect(toMentionMarkdown(content)).toBe(content);
+  });
+
+  it('keeps a picked team name with brackets as one mention', () => {
+    const value = `${getMentionValue('@', { id: getTeamMentionId(4), name: 'Support [EMEA]' })} hi`;
+
+    const { plainText, parts } = parseValue(value, [{ trigger: '@' }]);
+    expect(plainText).toBe('@Support [EMEA] hi');
+    expect(parts[0].data).toMatchObject({ id: 'team:4', name: 'Support [EMEA]' });
+
+    expect(toMentionMarkdown(value)).toBe(
+      '[@Support \\[EMEA\\]](mention://team/4/Support%20%5BEMEA%5D) hi',
+    );
+  });
+
+  it('escapes Markdown characters in the label', () => {
+    expect(toMentionMarkdown('@[*vip* ~ops~ `x` a\\\\b](team:2)')).toBe(
+      '[@\\*vip\\* \\~ops\\~ \\`x\\` a\\\\b](mention://team/2/*vip*%20~ops~%20%60x%60%20a%5Cb)',
+    );
+  });
+
+  it('keeps underscores inside words', () => {
+    expect(toMentionMarkdown('@[tier_2 _night_](team:3)')).toBe(
+      '[@tier_2 \\_night\\_](mention://team/3/tier_2%20_night_)',
+    );
   });
 });

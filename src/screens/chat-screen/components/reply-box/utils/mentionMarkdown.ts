@@ -7,8 +7,19 @@ const TEAM_ID_PATTERN = /^team:(\d+)$/;
 
 export const getTeamMentionId = (teamId: number) => `${TEAM_ID_PREFIX}${teamId}`;
 
+const MARKDOWN_SPECIAL_CHARS = /[`*\\~[\]_]/g;
+const WORD_CHAR = /\w/;
+
+// Escapes Markdown characters in the label; underscores inside words stay as is.
+const escapeLabel = (label: string) =>
+  label.replace(MARKDOWN_SPECIAL_CHARS, (char, index: number) =>
+    char === '_' && WORD_CHAR.test(label[index - 1] ?? '') && WORD_CHAR.test(label[index + 1] ?? '')
+      ? char
+      : `\\${char}`,
+  );
+
 const buildMentionLink = (type: 'user' | 'team', id: string, name: string) =>
-  `[@${name}](mention://${type}/${id}/${encodeURIComponent(name)})`;
+  `[${escapeLabel(`@${name}`)}](mention://${type}/${id}/${encodeURIComponent(name)})`;
 
 export const toMentionMarkdown = (content: string) =>
   replaceMentionValues(content, ({ original, trigger, name, id }) => {

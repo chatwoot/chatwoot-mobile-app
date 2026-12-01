@@ -232,7 +232,7 @@ export const createEmptyFormState = (): TemplateFormState => ({
   headerValues: {},
 });
 
-const isFilled = (value: string | undefined): boolean => Boolean(value);
+const isFilled = (value: string | undefined): boolean => Boolean(value?.trim());
 
 const hasTwilioMediaVariable = (template: NormalizedTemplate): boolean => {
   return Boolean(template.isMediaTemplate && template.mediaVariableKey);

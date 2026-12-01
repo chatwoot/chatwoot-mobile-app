@@ -516,6 +516,25 @@ describe('isTemplateComplete', () => {
     ).toBe(true);
   });
 
+  it('whatsapp: treats whitespace-only values as empty', () => {
+    const template = normalized({
+      variables: ['1'],
+      header: { format: 'TEXT', text: 'Order {{1}}', variables: ['1'] },
+    });
+    expect(
+      isTemplateComplete(
+        template,
+        formState({ bodyValues: { '1': 'A' }, headerValues: { '1': '   ' } }),
+      ),
+    ).toBe(false);
+    expect(
+      isTemplateComplete(
+        template,
+        formState({ bodyValues: { '1': ' ' }, headerValues: { '1': '4821' } }),
+      ),
+    ).toBe(false);
+  });
+
   it('whatsapp: requires header variables when the body has none', () => {
     const template = normalized({
       body: 'Thanks',

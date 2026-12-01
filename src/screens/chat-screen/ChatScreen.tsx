@@ -40,7 +40,7 @@ import { macroActions } from '@/store/macro/macroActions';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import { IOS_DESIGN, useIsSplitLayout, useSideTabBarLayout } from '@/utils';
 import { handOffToSplitView } from '@/navigation/split/splitHandoff';
-import { SideToolbarProvider } from '@/context';
+import { ChatRefsProvider, SideToolbarProvider } from '@/context';
 import { SideToolbarSlot } from '@/navigation/tabs/SideToolbarSlot';
 import { PaneErrorState } from './PaneErrorState';
 
@@ -216,17 +216,21 @@ const ChatScreen = (props: ChatScreenProps) => {
         <ActionBottomSheet />
       </SafeAreaView>
     );
-    if (!isInDetailPane && sideTabBar) {
-      return (
-        <SideToolbarProvider>
-          <Animated.View style={tailwind.style('flex-1')}>
-            {screen}
-            <SideToolbarSlot />
-          </Animated.View>
-        </SideToolbarProvider>
-      );
-    }
-    return screen;
+    if (isInDetailPane) return screen;
+    return (
+      <ChatRefsProvider>
+        {sideTabBar ? (
+          <SideToolbarProvider>
+            <Animated.View style={tailwind.style('flex-1')}>
+              {screen}
+              <SideToolbarSlot />
+            </Animated.View>
+          </SideToolbarProvider>
+        ) : (
+          screen
+        )}
+      </ChatRefsProvider>
+    );
   }
 
   if (conversationFetching) {

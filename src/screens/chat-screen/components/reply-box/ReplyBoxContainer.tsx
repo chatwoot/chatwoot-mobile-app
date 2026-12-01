@@ -53,6 +53,7 @@ import { GlassCircleButton } from '@/components-next/side-toolbar/GlassCircleBut
 import { GlassPillButton } from '@/components-next/side-toolbar/GlassPillButton';
 import { CloseIcon } from '@/svg-icons';
 import { Locked, Unlock } from './MessageTextInput';
+import { useRestoreReplyModeOnRefocus } from './useRestoreReplyModeOnRefocus';
 import { selectUserId, selectUserName, selectUserThumbnail } from '@/store/auth/authSelectors';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
@@ -109,7 +110,7 @@ import {
 import { executeCopilotAction, sendCopilotFollowUp } from '@/store/copilot/copilotActions';
 import type { CopilotActionKey } from '@/types/Copilot';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 
@@ -148,6 +149,8 @@ const BottomSheetContent = () => {
   const attachedFiles = useAppSelector(selectAttachments);
   const quoteMessage = useAppSelector(selectQuoteMessage);
   const isPrivate = useAppSelector(selectIsPrivateMessage);
+  const isFocused = useIsFocused();
+  useRestoreReplyModeOnRefocus(isPrivate, isFocused);
 
   // Context
   const {
@@ -216,7 +219,7 @@ const BottomSheetContent = () => {
   );
 
   useEffect(() => {
-    if (!lastEmail) return;
+    if (!lastEmail || !isFocused) return;
     if (isDraftForThisConversation && emailDraft.sourceMessageId === lastEmail.id) return;
     const emailAttributes = lastEmail.contentAttributes?.email;
     if (!emailAttributes) return;
@@ -259,7 +262,7 @@ const BottomSheetContent = () => {
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastEmail]);
+  }, [lastEmail, isFocused]);
 
   const messageVariables = allMessageVariables({
     conversation: conversation as Conversation,

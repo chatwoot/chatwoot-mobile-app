@@ -41,6 +41,9 @@ const DEFAULT_MENTION_PILL = 'bg-blackA-A4';
 const SELF_MENTION_PILL = 'bg-amber-700';
 const SELF_MENTION_TEXT = 'text-[#2E1B0F]';
 const MENTION_URL_PREFIX = 'mention://';
+// A word joiner sets the text line height and baseline on a line that holds only a pill,
+// and keeps the pill on the same line.
+const LINE_STRUT = '\u2060';
 
 const buildMarkdownRules = (userId?: number): RenderRules => {
   const selfMentionPrefix = `${MENTION_URL_PREFIX}user/${userId}/`;
@@ -53,12 +56,15 @@ const buildMarkdownRules = (userId?: number): RenderRules => {
       }
       const isSelf = userId != null && href.startsWith(selfMentionPrefix);
       return (
-        <View key={node.key} style={styles.mentionInset}>
-          <View style={isSelf ? styles.selfMentionPill : styles.mentionPill} />
-          <Text style={isSelf ? styles.selfMention : styles.mention}>
-            {node.children.map(child => child.content).join('')}
-          </Text>
-        </View>
+        <React.Fragment key={node.key}>
+          <Text style={styles.text}>{LINE_STRUT}</Text>
+          <View style={styles.mentionInset}>
+            <View style={isSelf ? styles.selfMentionPill : styles.mentionPill} />
+            <Text style={isSelf ? styles.selfMention : styles.mention}>
+              {node.children.map(child => child.content).join('')}
+            </Text>
+          </View>
+        </React.Fragment>
       );
     },
   };

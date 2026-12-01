@@ -59,8 +59,8 @@ importers:
         specifier: ^0.0.21
         version: 0.0.21(@react-native-async-storage/async-storage@2.2.0(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3)))(react-native-webview@13.16.1(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3))(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       '@chatwoot/utils':
-        specifier: ^0.0.56
-        version: 0.0.56
+        specifier: ^0.0.58
+        version: 0.0.58
       '@config-plugins/react-native-webrtc':
         specifier: 15.0.2
         version: 15.0.2(expo@57.0.7)
@@ -927,8 +927,8 @@ packages:
       react-native: '*'
       react-native-webview: '>=13.8.6'
 
-  '@chatwoot/utils@0.0.56':
-    resolution: {integrity: sha512-A6dmPLfTSrW4qYNY73btyi4PqpfzcXRSaucscZTQdzNqF6G/QUdgnBmHtho8HeiYby/kSHXaSxLJj+0dx3yEQQ==}
+  '@chatwoot/utils@0.0.58':
+    resolution: {integrity: sha512-UnV/6y4yYOKbkm/1Eeq9RRiTDdzdj00YqvQ8qGu2ZTYN2/T4rmKv21+D5ba5NvYa0OQh9uMkAUjwKt4C86FrsQ==}
     engines: {node: '>=10'}
 
   '@config-plugins/react-native-webrtc@15.0.2':
@@ -8116,7 +8116,7 @@ snapshots:
       react-native-modal: 13.0.1(patch_hash=aae6554cfa9bc36547745769b3d2e273948d9b35086374274dfb6e8ec3fb08c1)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       react-native-webview: 13.16.1(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
 
-  '@chatwoot/utils@0.0.56':
+  '@chatwoot/utils@0.0.58':
     dependencies:
       date-fns: 2.30.0
 

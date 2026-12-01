@@ -238,8 +238,43 @@ describe('getTemplatesForInbox', () => {
     expect(templates[0].header).toEqual({
       format: 'TEXT',
       text: 'Could not deliver your order',
+      variables: [],
     });
     expect(templates[0].actions).toEqual(['Manage delivery', 'Call us']);
+  });
+
+  it('extracts TEXT header variables separately from body variables', () => {
+    const inbox = {
+      messageTemplates: [
+        baseTemplate({
+          name: 'order_update',
+          components: [
+            { type: 'HEADER', format: 'TEXT', text: 'Order {{1}} update' },
+            { type: 'BODY', text: 'Hi {{1}}, your order is {{2}}.' },
+          ],
+        }),
+        baseTemplate({
+          name: 'named_header',
+          components: [
+            { type: 'HEADER', format: 'TEXT', text: 'Hello {{customer_name}}' },
+            { type: 'BODY', text: 'Thanks for your order' },
+          ],
+        }),
+        baseTemplate({
+          name: 'image_header',
+          components: [
+            { type: 'HEADER', format: 'IMAGE' },
+            { type: 'BODY', text: 'Hi {{1}}' },
+          ],
+        }),
+      ],
+    } as Inbox;
+    const [positional, named, image] = getTemplatesForInbox(inbox);
+    expect(positional.header?.variables).toEqual(['1']);
+    expect(positional.variables).toEqual(['1', '2']);
+    expect(named.header?.variables).toEqual(['customer_name']);
+    expect(named.variables).toEqual([]);
+    expect(image.header?.variables).toEqual([]);
   });
 
   it('extracts URL-variable and COPY_CODE button parameters with their index', () => {
@@ -345,15 +380,28 @@ describe('getTemplatesForInbox', () => {
 
 describe('getHeaderSubtitle', () => {
   it('returns header text for TEXT header', () => {
-    expect(getHeaderSubtitle(normalized({ header: { format: 'TEXT', text: 'Header text' } }))).toBe(
-      'Header text',
-    );
+    expect(
+      getHeaderSubtitle(
+        normalized({ header: { format: 'TEXT', text: 'Header text', variables: [] } }),
+      ),
+    ).toBe('Header text');
+  });
+
+  it('renders TEXT header variables as display placeholders', () => {
+    const template = normalized({
+      header: { format: 'TEXT', text: 'Order {{1}} update', variables: ['1'] },
+    });
+    expect(getHeaderSubtitle(template)).toBe('Order { 1 } update');
   });
 
   it('returns label for media headers', () => {
-    expect(getHeaderSubtitle(normalized({ header: { format: 'IMAGE' } }))).toBe('Image Header');
-    expect(getHeaderSubtitle(normalized({ header: { format: 'VIDEO' } }))).toBe('Video Header');
-    expect(getHeaderSubtitle(normalized({ header: { format: 'DOCUMENT' } }))).toBe(
+    expect(getHeaderSubtitle(normalized({ header: { format: 'IMAGE', variables: [] } }))).toBe(
+      'Image Header',
+    );
+    expect(getHeaderSubtitle(normalized({ header: { format: 'VIDEO', variables: [] } }))).toBe(
+      'Video Header',
+    );
+    expect(getHeaderSubtitle(normalized({ header: { format: 'DOCUMENT', variables: [] } }))).toBe(
       'Document Header',
     );
   });
@@ -386,21 +434,29 @@ describe('filterTemplatesByQuery', () => {
 
 describe('header helpers', () => {
   it('hasMediaHeader is true for image/video/document, false otherwise', () => {
-    expect(hasMediaHeader(normalized({ header: { format: 'IMAGE' } }))).toBe(true);
-    expect(hasMediaHeader(normalized({ header: { format: 'VIDEO' } }))).toBe(true);
-    expect(hasMediaHeader(normalized({ header: { format: 'DOCUMENT' } }))).toBe(true);
-    expect(hasMediaHeader(normalized({ header: { format: 'TEXT' } }))).toBe(false);
+    expect(hasMediaHeader(normalized({ header: { format: 'IMAGE', variables: [] } }))).toBe(true);
+    expect(hasMediaHeader(normalized({ header: { format: 'VIDEO', variables: [] } }))).toBe(true);
+    expect(hasMediaHeader(normalized({ header: { format: 'DOCUMENT', variables: [] } }))).toBe(
+      true,
+    );
+    expect(hasMediaHeader(normalized({ header: { format: 'TEXT', variables: [] } }))).toBe(false);
     expect(hasMediaHeader(normalized())).toBe(false);
   });
 
   it('isDocumentHeader only for document headers', () => {
-    expect(isDocumentHeader(normalized({ header: { format: 'DOCUMENT' } }))).toBe(true);
-    expect(isDocumentHeader(normalized({ header: { format: 'IMAGE' } }))).toBe(false);
+    expect(isDocumentHeader(normalized({ header: { format: 'DOCUMENT', variables: [] } }))).toBe(
+      true,
+    );
+    expect(isDocumentHeader(normalized({ header: { format: 'IMAGE', variables: [] } }))).toBe(
+      false,
+    );
   });
 
   it('getMediaType lowercases the header format', () => {
-    expect(getMediaType(normalized({ header: { format: 'IMAGE' } }))).toBe('image');
-    expect(getMediaType(normalized({ header: { format: 'DOCUMENT' } }))).toBe('document');
+    expect(getMediaType(normalized({ header: { format: 'IMAGE', variables: [] } }))).toBe('image');
+    expect(getMediaType(normalized({ header: { format: 'DOCUMENT', variables: [] } }))).toBe(
+      'document',
+    );
     expect(getMediaType(normalized())).toBe('');
   });
 });
@@ -436,7 +492,7 @@ describe('isTemplateComplete', () => {
   });
 
   it('whatsapp: requires a media url for media header templates', () => {
-    const template = normalized({ variables: ['1'], header: { format: 'IMAGE' } });
+    const template = normalized({ variables: ['1'], header: { format: 'IMAGE', variables: [] } });
     expect(isTemplateComplete(template, formState({ bodyValues: { '1': 'A' } }))).toBe(false);
     expect(
       isTemplateComplete(
@@ -444,6 +500,30 @@ describe('isTemplateComplete', () => {
         formState({ bodyValues: { '1': 'A' }, mediaUrl: 'https://x/y.png' }),
       ),
     ).toBe(true);
+  });
+
+  it('whatsapp: requires every TEXT header variable to be filled', () => {
+    const template = normalized({
+      variables: ['1'],
+      header: { format: 'TEXT', text: 'Order {{1}}', variables: ['1'] },
+    });
+    expect(isTemplateComplete(template, formState({ bodyValues: { '1': 'A' } }))).toBe(false);
+    expect(
+      isTemplateComplete(
+        template,
+        formState({ bodyValues: { '1': 'A' }, headerValues: { '1': '4821' } }),
+      ),
+    ).toBe(true);
+  });
+
+  it('whatsapp: requires header variables when the body has none', () => {
+    const template = normalized({
+      body: 'Thanks',
+      variables: [],
+      header: { format: 'TEXT', text: 'Hello {{name}}', variables: ['name'] },
+    });
+    expect(isTemplateComplete(template, formState())).toBe(false);
+    expect(isTemplateComplete(template, formState({ headerValues: { name: 'Sam' } }))).toBe(true);
   });
 
   it('whatsapp: requires every button parameter to be filled', () => {
@@ -500,7 +580,11 @@ describe('buildTemplateParams (whatsapp)', () => {
   });
 
   it('includes header media_url/media_type (raw url, not trimmed)', () => {
-    const template = normalized({ header: { format: 'IMAGE' }, body: '{{1}}', variables: ['1'] });
+    const template = normalized({
+      header: { format: 'IMAGE', variables: [] },
+      body: '{{1}}',
+      variables: ['1'],
+    });
     expect(
       buildTemplateParams(
         template,
@@ -520,7 +604,7 @@ describe('buildTemplateParams (whatsapp)', () => {
 
   it('includes media_name for document headers', () => {
     const template = normalized({
-      header: { format: 'DOCUMENT' },
+      header: { format: 'DOCUMENT', variables: [] },
       body: '{{1}}',
       variables: ['1'],
     });
@@ -540,6 +624,35 @@ describe('buildTemplateParams (whatsapp)', () => {
         media_name: 'invoice.pdf',
       },
     });
+  });
+
+  it('sends TEXT header values separately from body values', () => {
+    const template = normalized({
+      header: { format: 'TEXT', text: 'Order {{1}} update', variables: ['1'] },
+      body: 'Hi {{1}}, your order is {{2}}.',
+      variables: ['1', '2'],
+    });
+    const params = buildTemplateParams(
+      template,
+      formState({
+        bodyValues: { '1': 'Sam', '2': 'on the way' },
+        headerValues: { '1': '4821' },
+      }),
+    );
+    expect(params.processed_params).toEqual({
+      body: { '1': 'Sam', '2': 'on the way' },
+      header: { '1': '4821' },
+    });
+  });
+
+  it('omits header params for a TEXT header without variables', () => {
+    const template = normalized({
+      header: { format: 'TEXT', text: 'Order confirmed', variables: [] },
+      body: '{{1}}',
+      variables: ['1'],
+    });
+    const params = buildTemplateParams(template, formState({ bodyValues: { '1': 'A' } }));
+    expect(params.processed_params).toEqual({ body: { '1': 'A' } });
   });
 
   it('builds a sparse buttons array indexed by button position', () => {

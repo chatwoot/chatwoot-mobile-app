@@ -40,6 +40,7 @@ export type TemplatePlatform = 'whatsapp' | 'twilio';
 export interface NormalizedTemplateHeader {
   format: WhatsAppTemplateHeaderFormat;
   text?: string;
+  variables: string[];
 }
 
 export interface NormalizedTemplateButton {
@@ -81,6 +82,7 @@ export interface TemplateFormState {
   mediaUrl: string;
   mediaName: string;
   buttonValues: Record<number, string>;
+  headerValues: Record<string, string>;
 }
 
 export type PreviewSegment = { text: string; filled: boolean };

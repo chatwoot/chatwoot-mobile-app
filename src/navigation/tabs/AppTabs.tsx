@@ -45,7 +45,7 @@ export type TabBarExcludedScreenParamList = {
     messageId?: number;
     instant?: boolean;
   };
-  ContactDetails: { conversationId?: number; contactId?: number; fromSplitView?: boolean };
+  ContactDetails: { conversationId?: number; contactId?: number };
   ComposeScreen: { conversationId: number };
   MacrosScreen: { conversationId: number };
   ConversationActionsScreen: { conversationId: number };

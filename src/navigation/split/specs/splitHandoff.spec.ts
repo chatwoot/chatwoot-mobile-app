@@ -1,4 +1,4 @@
-import { handOffToSplitView, takeSplitHandoff } from '../splitHandoff';
+import { getUnfoldHandoff, handOffToSplitView, takeSplitHandoff } from '../splitHandoff';
 
 describe('splitHandoff', () => {
   it('passes the contact along with the conversation, once', () => {
@@ -10,5 +10,31 @@ describe('splitHandoff', () => {
   it('hands off a conversation without a contact', () => {
     handOffToSplitView(230);
     expect(takeSplitHandoff()).toEqual({ conversationId: 230, contactId: undefined });
+  });
+});
+
+describe('getUnfoldHandoff', () => {
+  const stack = (...names: string[]) => names.map(name => ({ name }));
+
+  it('returns to the split view with the contact after a folded contact flow', () => {
+    expect(
+      getUnfoldHandoff(stack('Tab', 'ChatScreen', 'ContactDetails', 'ChatScreen'), 218),
+    ).toEqual({
+      returnsToSplitView: true,
+      contactId: 218,
+    });
+  });
+
+  it('returns to the split view without a contact for a chat opened from the list', () => {
+    expect(getUnfoldHandoff(stack('Tab', 'ChatScreen'), 218)).toEqual({
+      returnsToSplitView: true,
+      contactId: undefined,
+    });
+  });
+
+  it('keeps a search stack in place', () => {
+    expect(
+      getUnfoldHandoff(stack('Tab', 'SearchScreen', 'ContactDetails', 'ChatScreen'), 218),
+    ).toEqual({ returnsToSplitView: false, contactId: undefined });
   });
 });

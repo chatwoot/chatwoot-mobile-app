@@ -39,7 +39,7 @@ import { WhatsAppTemplatesList } from './components/whatsapp-templates';
 import { macroActions } from '@/store/macro/macroActions';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import { IOS_DESIGN, useIsSplitLayout, useSideTabBarLayout } from '@/utils';
-import { handOffToSplitView } from '@/navigation/split/splitHandoff';
+import { getUnfoldHandoff, handOffToSplitView } from '@/navigation/split/splitHandoff';
 import { ChatRefsProvider, SideToolbarProvider } from '@/context';
 import { SideToolbarSlot } from '@/navigation/tabs/SideToolbarSlot';
 import { PaneErrorState } from './PaneErrorState';
@@ -170,25 +170,23 @@ const ChatScreen = (props: ChatScreenProps) => {
   // Unfolding hands chat to split view.
   const isSplitLayout = useIsSplitLayout();
   const wasSplitLayout = useRef(isSplitLayout);
+  const senderId = conversation?.meta?.sender?.id;
   useEffect(() => {
     const unfolded = !wasSplitLayout.current && isSplitLayout;
     wasSplitLayout.current = isSplitLayout;
     if (!unfolded || isInDetailPane || !navigation.isFocused()) return;
-    const { routes } = props.navigation.getState();
-    const previousRoute = routes[routes.length - 2];
-    const contactParams =
-      previousRoute?.name === 'ContactDetails'
-        ? (previousRoute.params as TabBarExcludedScreenParamList['ContactDetails'])
-        : undefined;
-    const splitViewContactId = contactParams?.fromSplitView ? contactParams.contactId : undefined;
-    handOffToSplitView(conversationId, splitViewContactId);
+    const { returnsToSplitView, contactId } = getUnfoldHandoff(
+      props.navigation.getState().routes,
+      senderId,
+    );
+    handOffToSplitView(conversationId, contactId);
     // Pop next frame; option applies later.
     navigation.setOptions({ animation: 'none' });
     requestAnimationFrame(() => {
-      if (splitViewContactId) navigation.dispatch(StackActions.pop(2));
+      if (returnsToSplitView) navigation.dispatch(StackActions.popToTop());
       else if (navigation.canGoBack()) navigation.dispatch(StackActions.pop());
     });
-  }, [isSplitLayout, conversationId, isInDetailPane, navigation, props.navigation]);
+  }, [isSplitLayout, conversationId, senderId, isInDetailPane, navigation, props.navigation]);
 
   const handleBackPress = () => {
     if (navigation.canGoBack()) {

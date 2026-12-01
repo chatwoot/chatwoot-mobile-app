@@ -171,7 +171,6 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
           StackActions.push('ContactDetails', {
             conversationId: selectedConversationId,
             contactId: listPaneContactId,
-            fromSplitView: true,
           }),
         );
       }

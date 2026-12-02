@@ -195,7 +195,8 @@
       "react-native-modal": "patches/react-native-modal.patch",
       "expo-modules-jsi@57.0.3": "patches/expo-modules-jsi@57.0.3.patch",
       "react-native-reanimated@4.5.5": "patches/react-native-reanimated@4.5.5.patch",
-      "react-native-ios-context-menu@3.2.1": "patches/react-native-ios-context-menu@3.2.1.patch"
+      "react-native-ios-context-menu@3.2.1": "patches/react-native-ios-context-menu@3.2.1.patch",
+      "metro@0.84.4": "patches/metro@0.84.4.patch"
     },
     "overrides": {
       "@expo/dom-webview": "57.0.1",

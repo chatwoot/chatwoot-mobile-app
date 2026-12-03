@@ -1,8 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Animated, Pressable, Text } from 'react-native';
-import AutoHeightWebView from 'react-native-autoheight-webview';
-import type { WebViewMessageEvent } from 'react-native-webview';
+import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { StackActions, useNavigation } from '@react-navigation/native';
 
 import i18n from '@/i18n';
@@ -13,10 +12,14 @@ import { MessageAttachments } from './MessageAttachments';
 import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import {
   OPEN_FULL_EMAIL_MESSAGE,
+  buildEmailHTML,
   buildEmailPreviewScript,
+  buildEmailScript,
   getEmailHtml,
   getEmailStyle,
   isOutgoingMarkdownEmail,
+  openEmailLink,
+  shouldLoadEmailRequest,
   splitQuotedText,
 } from '@/utils/emailUtils';
 
@@ -31,6 +34,7 @@ export const EmailBubble = (props: EmailBubbleProps) => {
   const navigation = useNavigation();
   const splitView = useSplitView();
   const isInDetailPane = useIsInDetailPane();
+  const [webViewHeight, setWebViewHeight] = useState(1);
   const messageItem = props.item as Message;
   const { sender, contentAttributes, content } = messageItem;
   const isForwarded = !!contentAttributes?.forwardedMessageId;
@@ -45,15 +49,31 @@ export const EmailBubble = (props: EmailBubbleProps) => {
     navigation.dispatch(StackActions.push('EmailMessage', params));
   };
 
-  const handleWebViewMessage = (event: WebViewMessageEvent) => {
-    if (event.nativeEvent.data.includes(OPEN_FULL_EMAIL_MESSAGE)) {
+  const handleWebViewMessage = ({ nativeEvent }: WebViewMessageEvent) => {
+    if (nativeEvent.data.includes(OPEN_FULL_EMAIL_MESSAGE)) {
       openFullEmail();
+      return;
+    }
+    const height = Math.ceil(Number(nativeEvent.data));
+    if (height > 0) {
+      setWebViewHeight(height);
     }
   };
 
   const { reply, quoted } = isForwarded
     ? { reply: content, quoted: '' }
     : splitQuotedText(content || '', contentAttributes?.emailQuoteAppended);
+
+  const emailHtml = getEmailHtml(messageItem);
+  const emailStyle = getEmailStyle(messageItem, tailwind.isDark);
+  const emailSource = useMemo(
+    () => ({ html: buildEmailHTML(emailHtml, emailStyle) }),
+    [emailHtml, emailStyle],
+  );
+  const emailScript = useMemo(
+    () => buildEmailScript(isForwarded ? '' : buildEmailPreviewScript(linkLabel)),
+    [isForwarded, linkLabel],
+  );
 
   return (
     <React.Fragment>
@@ -76,18 +96,26 @@ export const EmailBubble = (props: EmailBubbleProps) => {
               )}
             </React.Fragment>
           ) : (
-            <AutoHeightWebView
-              style={{ width: '100%', minHeight: 1, minWidth: '100%' }}
+            <WebView
+              style={{
+                width: '100%',
+                height: webViewHeight,
+                minWidth: '100%',
+                backgroundColor: 'transparent',
+              }}
               scrollEnabled={false}
+              scalesPageToFit={false}
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
               forceDarkOn={false}
               autoManageStatusBarEnabled={false}
-              customStyle={getEmailStyle(messageItem, tailwind.isDark)}
-              customScript={isForwarded ? undefined : buildEmailPreviewScript(linkLabel)}
+              originWhitelist={['*']}
+              source={emailSource}
+              injectedJavaScriptBeforeContentLoaded={emailScript}
+              injectedJavaScript={emailScript}
               onMessage={handleWebViewMessage}
-              source={{
-                html: getEmailHtml(messageItem),
-              }}
-              viewportContent={'width=device-width, user-scalable=no'}
+              onShouldStartLoadWithRequest={shouldLoadEmailRequest}
+              onOpenWindow={({ nativeEvent }) => openEmailLink(nativeEvent.targetUrl)}
             />
           )}
         </Animated.View>

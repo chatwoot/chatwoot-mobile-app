@@ -20,8 +20,13 @@ import {
  * - Mention trigger - "@"
  * - Name - "Full Name"
  * - Id - "123abc"
+ *
+ * The name escapes `\`, `[` and `]` with a backslash, so names containing brackets stay parseable.
  */
-const mentionRegEx = /((.)\[([^[]*)]\(([^(^)]*)\))/gi;
+const mentionRegEx = /((.)\[((?:[^[\]\\]|\\.)*)]\(([^(^)]*)\))/gi;
+
+const escapeMentionName = (name: string) => name.replace(/[\\[\]]/g, '\\$&');
+const unescapeMentionName = (name: string) => name.replace(/\\(.)/g, '$1');
 
 const defaultMentionTextStyle: StyleProp<TextStyle> = { fontWeight: 'bold', color: 'blue' };
 
@@ -378,7 +383,7 @@ const generateRegexResultPart = (
  * @param suggestion
  */
 const getMentionValue = (trigger: string, suggestion: Suggestion) =>
-  `${trigger}[${suggestion.name}](${suggestion.id})`;
+  `${trigger}[${escapeMentionName(suggestion.name)}](${suggestion.id})`;
 
 const getMentionDataFromRegExMatchResult = ([
   ,
@@ -389,7 +394,7 @@ const getMentionDataFromRegExMatchResult = ([
 ]: RegexMatchResult): MentionData => ({
   original,
   trigger,
-  name,
+  name: unescapeMentionName(name),
   id,
 });
 
@@ -522,7 +527,7 @@ const replaceMentionValues = (value: string, replacer: (mention: MentionData) =>
     replacer({
       original,
       trigger,
-      name,
+      name: unescapeMentionName(name),
       id,
     }),
   );

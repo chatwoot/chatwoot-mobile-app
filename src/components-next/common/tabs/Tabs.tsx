@@ -73,6 +73,7 @@ export const Tabs = ({ items, activeTabId, onTabPress }: TabsProps) => {
         ref={scrollViewRef}
         horizontal
         showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         style={tailwind.style('bg-gray-50 rounded-lg grow-0 overflow-hidden')}
         contentContainerStyle={tailwind.style('items-center')}
         onLayout={e => (containerWidthRef.current = e.nativeEvent.layout.width)}>

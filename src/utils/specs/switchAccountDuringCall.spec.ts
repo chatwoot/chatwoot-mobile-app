@@ -2,6 +2,8 @@ import { combineReducers, configureStore } from '@reduxjs/toolkit';
 
 import callReducer, { addCall, markLocalCall, setPlacingCall } from '@/store/call/callSlice';
 import { setStore } from '@/store/storeAccessor';
+import teamReducer from '@/store/team/teamSlice';
+import { teamActions } from '@/store/team/teamActions';
 
 import { switchAccount } from '../accountUtils';
 import { showToast } from '../toastUtils';
@@ -15,6 +17,7 @@ const build = () => {
   const store = configureStore({
     reducer: combineReducers({
       calls: callReducer,
+      teams: teamReducer,
       auth: (state = { user: { id: 1, account_id: 1, accounts: [] } }) => state,
     }),
   });
@@ -29,6 +32,27 @@ describe('switchAccount during a call', () => {
     const store = build();
     expect(switchAccount(store.dispatch, 2)).toBe(true);
     expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("clears the previous account's teams", () => {
+    const store = build();
+    store.dispatch({
+      type: teamActions.fetchTeams.fulfilled.type,
+      payload: [
+        {
+          id: 4,
+          name: 'support',
+          description: null,
+          allowAutoAssign: false,
+          accountId: 1,
+          isMember: true,
+        },
+      ],
+    });
+
+    switchAccount(store.dispatch, 2);
+
+    expect(store.getState().teams.ids).toEqual([]);
   });
 
   it('refuses to leave the account of a call being placed', () => {

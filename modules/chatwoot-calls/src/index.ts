@@ -38,6 +38,41 @@ const noSubscription = { remove: () => {} };
 
 export const isNativeCallsAvailable = () => ChatwootCallsModule !== null;
 
+export const setConversationCardSession = (origin: string, recipient: string) =>
+  Platform.OS === 'android' &&
+  (ChatwootCallsModule?.setConversationCardSession?.(origin, recipient) ?? false);
+export const clearConversationCardSession = () => {
+  if (Platform.OS === 'android') ChatwootCallsModule?.clearConversationCardSession?.();
+};
+export const snapshotConversationCard = (
+  origin: string,
+  recipient: string,
+  account: string,
+  conversation: string,
+) =>
+  Platform.OS === 'android'
+    ? (ChatwootCallsModule?.snapshotConversationCard?.(origin, recipient, account, conversation) ??
+      [])
+    : [];
+export const pruneConversationCard = (
+  origin: string,
+  recipient: string,
+  account: string,
+  conversation: string,
+  ids: string[],
+  seenBefore: number,
+) => {
+  if (Platform.OS === 'android')
+    ChatwootCallsModule?.pruneConversationCard?.(
+      origin,
+      recipient,
+      account,
+      conversation,
+      ids,
+      seenBefore,
+    );
+};
+
 // Simulator CallKit ends calls prematurely.
 export const isSystemCallUiAvailable = () =>
   Platform.OS === 'ios' && ChatwootCallsModule !== null && !isEmulatorSync();

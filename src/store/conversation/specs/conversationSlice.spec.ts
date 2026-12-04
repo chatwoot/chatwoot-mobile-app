@@ -294,3 +294,79 @@ describe('fetchPreviousMessages first load', () => {
     expect(messages.map(m => m.content)).toEqual(['ended']);
   });
 });
+
+describe('message recovery', () => {
+  it('merges out-of-order messages without duplicating socket messages', () => {
+    const message = (id: number) => ({ id, createdAt: id, contentType: 'text' }) as Message;
+    let state = conversationReducer(
+      undefined,
+      addConversation({
+        ...conversation,
+        messages: [message(5), message(2)],
+      }),
+    );
+    state = conversationReducer(
+      state,
+      conversationActions.recoverMessages.fulfilled(
+        {
+          conversationId: conversation.id,
+          messages: [message(4), message(5), message(3)],
+          meta: {},
+        } as never,
+        'request',
+        { conversationId: conversation.id, afterId: 2 },
+      ),
+    );
+    expect(state.entities[conversation.id]?.messages.map(item => item.id)).toEqual([5, 4, 3, 2]);
+  });
+
+  it('reconciles pending messages and updates voice calls', () => {
+    const pending = { id: 'echo', createdAt: 2, contentType: 'text' } as unknown as Message;
+    const call = { id: 4, createdAt: 4, contentType: 'voice_call', content: 'ringing' } as Message;
+    let state = conversationReducer(
+      undefined,
+      addConversation({ ...conversation, messages: [pending, call] }),
+    );
+    state = conversationReducer(
+      state,
+      conversationActions.recoverMessages.fulfilled(
+        {
+          conversationId: conversation.id,
+          messages: [
+            { id: 5, echoId: 'echo', createdAt: 5, contentType: 'text' },
+            { ...call, content: 'ended' },
+          ],
+          meta: {},
+        } as never,
+        'request',
+        { conversationId: conversation.id, afterId: 1 },
+      ),
+    );
+    expect(state.entities[conversation.id]?.messages.map(item => item.id)).toEqual([5, 4]);
+    expect(state.entities[conversation.id]?.messages[1].content).toBe('ended');
+  });
+
+  it('does not inject recovery messages into a search window', () => {
+    const held = { id: 3, createdAt: 3 } as Message;
+    let state = conversationReducer(
+      undefined,
+      addConversation({ ...conversation, messages: [held] }),
+    );
+    state = conversationReducer(
+      state,
+      conversationActions.fetchPreviousMessages.pending('search', {
+        conversationId: conversation.id,
+        resetMessages: true,
+      }),
+    );
+    state = conversationReducer(
+      state,
+      conversationActions.recoverMessages.fulfilled(
+        { conversationId: conversation.id, messages: [{ id: 9, createdAt: 9 }], meta: {} } as never,
+        'request',
+        { conversationId: conversation.id, afterId: 3 },
+      ),
+    );
+    expect(state.entities[conversation.id]?.messages).toEqual([held]);
+  });
+});

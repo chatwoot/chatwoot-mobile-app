@@ -32,6 +32,7 @@ import { selectSortOrder } from '@/store/notification/notificationFilterSlice';
 import { selectCurrentUserAccountId } from '@/store/auth/authSelectors';
 import { EmptyStateIcon, NotificationPaneEmptyIcon } from '@/svg-icons';
 import { InboxSortTypes } from '@/store/notification/notificationTypes';
+import { useInboxRevalidation } from './useInboxRevalidation';
 
 const AnimatedFlashlist = Animated.createAnimatedComponent(FlashList<Notification>);
 
@@ -64,6 +65,11 @@ const InboxList = ({
   const notifications = useAppSelector(state => getFilteredNotifications(state, sortOrder));
 
   const previousSortOrder = useRef(sortOrder);
+  const pendingFetch = useRef<{
+    accountId: typeof accountId;
+    sortOrder: InboxSortTypes;
+    request: Promise<unknown>;
+  } | null>(null);
 
   const dispatch = useAppDispatch();
 
@@ -92,20 +98,40 @@ const InboxList = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId]);
 
-  const clearAndFetchNotifications = useCallback(async (sortOrder: InboxSortTypes) => {
-    setPageNumber(1);
-    await dispatch(resetNotifications());
-    fetchNotifications(sortOrder);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const clearAndFetchNotifications = useCallback(
+    (sortOrder: InboxSortTypes) => {
+      setPageNumber(1);
+      dispatch(resetNotifications());
+      const request = dispatch(
+        notificationActions.fetchNotifications({ page: 1, sort_order: sortOrder }),
+      );
+      pendingFetch.current = { accountId, sortOrder, request };
+      void request.finally(() => {
+        if (pendingFetch.current?.request === request) pendingFetch.current = null;
+      });
+      return request;
+    },
+    [accountId, dispatch],
+  );
 
   const fetchNotifications = useCallback(
-    async (sortOrder: InboxSortTypes, page: number = 1) => {
-      dispatch(notificationActions.fetchNotifications({ page, sort_order: sortOrder }));
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    (sortOrder: InboxSortTypes, page: number = 1, reconcile = false) =>
+      dispatch(notificationActions.fetchNotifications({ page, sort_order: sortOrder, reconcile })),
+    [dispatch],
   );
+
+  const revalidateNotifications = useCallback(() => {
+    const pending = pendingFetch.current;
+    if (pending && pending.accountId === accountId && pending.sortOrder === sortOrder) {
+      return;
+    }
+    const request = fetchNotifications(sortOrder, 1, true);
+    pendingFetch.current = { accountId, sortOrder, request };
+    void request.finally(() => {
+      if (pendingFetch.current?.request === request) pendingFetch.current = null;
+    });
+  }, [accountId, fetchNotifications, sortOrder]);
+  useInboxRevalidation(revalidateNotifications);
 
   const onChangePageNumber = () => {
     const nextPageNumber = pageNumber + 1;

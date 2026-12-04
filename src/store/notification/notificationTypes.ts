@@ -1,4 +1,4 @@
-import type { Notification, PrimaryActorType } from '@/types/Notification';
+import type { Notification } from '@/types/Notification';
 
 export interface NotificationAPIResponse {
   data: {
@@ -37,11 +37,6 @@ export interface NotificationRemovedResponse {
   unreadCount: number;
   count: number;
   notification: Notification;
-}
-
-export interface MarkAsReadPayload {
-  primaryActorId: number;
-  primaryActorType: PrimaryActorType;
 }
 
 export type InboxSortTypes = 'asc' | 'desc';

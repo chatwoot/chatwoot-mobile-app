@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { apiService } from '@/services/APIService';
+import { apiService, type AccountScopedRequestConfig } from '@/services/APIService';
 import type {
   NotificationSettings,
   NotificationSettingsPayload,
@@ -35,10 +35,18 @@ export class SettingsService {
     return response.data;
   }
 
-  static async saveDeviceDetails(payload: PushPayload): Promise<{ fcmToken: string }> {
+  static async saveDeviceDetails(
+    payload: PushPayload,
+    android = false,
+    sessionCurrent?: () => boolean,
+  ): Promise<{ fcmToken: string }> {
+    const config: AccountScopedRequestConfig | undefined = android
+      ? { timeout: 10000, sessionCurrent }
+      : undefined;
     const response = await apiService.post<{ fcmToken: string }>(
       'notification_subscriptions',
       payload,
+      config,
     );
     return response.data;
   }

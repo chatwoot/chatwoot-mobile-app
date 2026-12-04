@@ -46,6 +46,9 @@ export const settingsSlice = createSlice({
   name: 'settings',
   initialState,
   reducers: {
+    setPushToken: (state, action: PayloadAction<string>) => {
+      state.pushToken = action.payload;
+    },
     resetSettings: state => {
       state.uiFlags.isSettingUrl = false;
       state.uiFlags.isUpdating = false;
@@ -102,5 +105,5 @@ export const settingsSlice = createSlice({
       });
   },
 });
-export const { resetSettings, setLocale, setTheme } = settingsSlice.actions;
+export const { resetSettings, setLocale, setTheme, setPushToken } = settingsSlice.actions;
 export default settingsSlice.reducer;

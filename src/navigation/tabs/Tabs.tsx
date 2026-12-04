@@ -1,6 +1,7 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useCallback, useEffect, useRef } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { AppState, Platform } from 'react-native';
 
 import { authActions } from '@/store/auth/authActions';
 import { setSentryUser } from '@/utils/sentryUtils';
@@ -61,7 +62,6 @@ export const Tabs = () => {
     dispatch(authActions.getProfile());
     const inboxesLoaded = dispatch(inboxActions.fetchInboxes());
     askForPermissions(inboxesLoaded);
-    initActionCable();
     dispatch(labelActions.fetchLabels());
     dispatch(setCurrentState('none'));
     dispatch(clearSelection());
@@ -83,7 +83,7 @@ export const Tabs = () => {
     } catch {
       // Prompt failures must not prevent registration.
     }
-    dispatch(settingsActions.saveDeviceDetails());
+    if (Platform.OS === 'ios') dispatch(settingsActions.saveDeviceDetails());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -103,10 +103,16 @@ export const Tabs = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const initActionCable = useCallback(async () => {
-    if (pubSubToken && webSocketUrl && accountId && userId) {
-      actionCableConnector.init({ pubSubToken, webSocketUrl, accountId, userId });
-    }
+  useEffect(() => {
+    if (!pubSubToken || !webSocketUrl || !accountId || !userId) return;
+    const connector = actionCableConnector.init({ pubSubToken, webSocketUrl, accountId, userId });
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') actionCableConnector.ensureConnected();
+    });
+    return () => {
+      listener.remove();
+      actionCableConnector.disconnect(connector);
+    };
   }, [accountId, pubSubToken, userId, webSocketUrl]);
 
   // Re-run the account-scoped bootstrap when the active account changes, e.g. after a
@@ -122,7 +128,6 @@ export const Tabs = () => {
     dispatch(dashboardAppActions.index());
     dispatch(customAttributeActions.index());
     dispatch(accountActions.show());
-    initActionCable();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId]);
 

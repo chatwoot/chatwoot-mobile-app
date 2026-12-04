@@ -40,6 +40,7 @@ export interface ConversationPayload {
   assigneeType: AssigneeTypes;
   sortBy: SortTypes;
   inboxId?: number;
+  recovery?: boolean;
 }
 
 export interface ToggleConversationStatusPayload {

@@ -15,6 +15,10 @@ class CallMessagingService : ReactNativeFirebaseMessagingService() {
 
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     val data = remoteMessage.data
+    if (data["call_id"].isNullOrBlank() && data["cw_card"] == "v1" && remoteMessage.notification == null) {
+      ConversationCards.receive(applicationContext, data)
+      return
+    }
     val callSid = data["call_id"]
     if (callSid.isNullOrBlank()) {
       super.onMessageReceived(remoteMessage)

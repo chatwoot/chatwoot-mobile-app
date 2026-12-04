@@ -26,6 +26,8 @@ import { URL_TYPE } from '@/constants/url';
 import { checkValidUrl, extractDomain, handleApiError, buildWebSocketUrl } from './settingsUtils';
 import { showToast } from '@/utils/toastUtils';
 import { isUnactionablePushError } from '@/utils/sentryUtils';
+import { getStore } from '@/store/storeAccessor';
+import { setConversationCardSession } from '@/services/voice/chatwootCalls';
 
 const createSettingsThunk = <TResponse, TPayload>(
   type: string,
@@ -40,6 +42,51 @@ const createSettingsThunk = <TResponse, TPayload>(
     }
   });
 };
+export const saveKnownDeviceToken = async (
+  fcmToken: string,
+  isCurrent: () => boolean,
+  android = false,
+) => {
+  const deviceId = await getUniqueId();
+  const devicePlatform = getSystemName();
+  const manufacturer = await getManufacturer();
+  const model = await getModel();
+  const apiLevel = await getApiLevel();
+  const brandName = await getBrand();
+  const buildNumber = await getBuildNumber();
+  const pushData: PushPayload = {
+    subscription_type: 'fcm',
+    subscription_attributes: {
+      deviceName: `${manufacturer} ${model}`,
+      devicePlatform,
+      apiLevel: apiLevel.toString(),
+      brandName,
+      buildNumber,
+      push_token: fcmToken,
+      device_id: deviceId,
+    },
+  };
+  if (android && devicePlatform === 'Android' && isCurrent()) {
+    const state = getStore().getState();
+    const origin = state.settings.installationUrl;
+    const userId = state.auth.user?.id;
+    if (
+      state.auth.headers &&
+      userId &&
+      origin &&
+      setConversationCardSession(origin, String(userId)) &&
+      isCurrent()
+    ) {
+      pushData.subscription_attributes.android_conversation_cards = 'v1';
+    }
+  }
+  if (!isCurrent()) return false;
+  await SettingsService.saveDeviceDetails(pushData, android, android ? isCurrent : undefined);
+  return true;
+};
+
+export const registerAndroidToken = (token: string, isCurrent: () => boolean) => async () =>
+  saveKnownDeviceToken(token, isCurrent, true);
 
 export const settingsActions = {
   setInstallationUrl: createAsyncThunk<InstallationUrls, string>(
@@ -92,35 +139,13 @@ export const settingsActions = {
     'settings/saveDeviceDetails',
     async (_, { rejectWithValue }) => {
       try {
-        const deviceId = await getUniqueId();
-        const devicePlatform = getSystemName();
-        const manufacturer = await getManufacturer();
-        const model = await getModel();
-        const apiLevel = await getApiLevel();
-        const deviceName = `${manufacturer} ${model}`;
-
-        const brandName = await getBrand();
-        const buildNumber = await getBuildNumber();
-
         const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
         // https://github.com/invertase/react-native-firebase/issues/6893#issuecomment-1427998691
         // await messaging().registerDeviceForRemoteMessages();
         await sleep(1000);
         const fcmToken = await getToken(getMessaging());
 
-        const pushData: PushPayload = {
-          subscription_type: 'fcm',
-          subscription_attributes: {
-            deviceName,
-            devicePlatform,
-            apiLevel: apiLevel.toString(),
-            brandName,
-            buildNumber,
-            push_token: fcmToken,
-            device_id: deviceId,
-          },
-        };
-        await SettingsService.saveDeviceDetails(pushData);
+        await saveKnownDeviceToken(fcmToken, () => true);
         return { fcmToken };
       } catch (error) {
         if (!isUnactionablePushError(error)) {

@@ -1,7 +1,6 @@
-import { apiService } from '@/services/APIService';
+import { apiService, type AccountScopedRequestConfig } from '@/services/APIService';
 import type {
   NotificationResponse,
-  MarkAsReadPayload,
   NotificationAPIResponse,
   InboxSortTypes,
 } from './notificationTypes';
@@ -27,11 +26,11 @@ export class NotificationService {
     await apiService.post(`notifications/read_all`);
   }
 
-  static async markAsRead(payload: MarkAsReadPayload): Promise<void> {
-    await apiService.post(`notifications/read_all`, {
-      primary_actor_id: payload.primaryActorId,
-      primary_actor_type: payload.primaryActorType,
-    });
+  static async markOneAsRead(
+    notificationId: number,
+    config: AccountScopedRequestConfig,
+  ): Promise<void> {
+    await apiService.put(`notifications/${notificationId}`, undefined, config);
   }
 
   static async markAsUnread(notificationId: number): Promise<void> {

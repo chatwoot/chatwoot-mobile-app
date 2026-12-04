@@ -56,6 +56,7 @@ export interface PushPayload {
     buildNumber: string;
     push_token: string;
     device_id: string;
+    android_conversation_cards?: 'v1';
   };
 }
 

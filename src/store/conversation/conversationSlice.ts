@@ -189,17 +189,41 @@ const conversationSlice = createSlice({
         state.error = null;
         state.isLoadingConversations = true;
       })
-      .addCase(conversationActions.fetchConversations.fulfilled, (state, { payload }) => {
-        const { conversations, meta } = payload;
+      .addCase(conversationActions.fetchConversations.fulfilled, (state, action) => {
+        const { conversations, meta } = action.payload;
         const conversationsToUpsert = conversations.filter(
           conversation =>
             !isOutdatedConversationUpdate(state.entities[conversation.id], conversation),
         );
         conversationAdapter.upsertMany(
           state,
-          conversationsToUpsert.map(conversation =>
-            preserveLocalStatus(state.entities[conversation.id], conversation),
-          ),
+          conversationsToUpsert.map(conversation => {
+            const existing = state.entities[conversation.id];
+            const incoming = preserveLocalStatus(existing, conversation);
+            return action.meta.arg.recovery && existing
+              ? {
+                  ...incoming,
+                  messages: existing.messages,
+                  meta: {
+                    ...existing.meta,
+                    ...incoming.meta,
+                    ...(incoming.meta?.sender && {
+                      sender: { ...existing.meta?.sender, ...incoming.meta.sender },
+                    }),
+                    ...(incoming.meta?.assignee && {
+                      assignee: { ...existing.meta?.assignee, ...incoming.meta.assignee },
+                    }),
+                    ...(incoming.meta?.team && {
+                      team: { ...existing.meta?.team, ...incoming.meta.team },
+                    }),
+                  },
+                  additionalAttributes: {
+                    ...existing.additionalAttributes,
+                    ...incoming.additionalAttributes,
+                  },
+                }
+              : incoming;
+          }),
         );
         state.isLoadingConversations = false;
         state.isAllConversationsFetched = conversations.length < 20 || false;
@@ -234,8 +258,24 @@ const conversationSlice = createSlice({
         state.isConversationFetching = false;
         state.error = state.error || 'Unable to load conversation';
       })
-      .addCase(conversationActions.fetchPreviousMessages.pending, state => {
+      .addCase(conversationActions.recoverMessages.fulfilled, (state, { payload }) => {
+        const conversation = state.entities[payload.conversationId];
+        if (!conversation || !state.isAllNewerMessagesFetched) return;
+        payload.messages.forEach(message => {
+          const index = findPendingMessageIndex(conversation, message);
+          if (index === -1) conversation.messages.push(message);
+          else if (
+            conversation.messages[index].id !== message.id ||
+            message.contentType === CONTENT_TYPES.VOICE_CALL
+          )
+            conversation.messages[index] = message;
+        });
+        conversation.messages.sort((a, b) => b.createdAt - a.createdAt);
+        conversation.meta = { ...conversation.meta, ...payload.meta };
+      })
+      .addCase(conversationActions.fetchPreviousMessages.pending, (state, action) => {
         state.isLoadingMessages = true;
+        if (action.meta.arg.resetMessages) state.isAllNewerMessagesFetched = false;
       })
       .addCase(conversationActions.fetchPreviousMessages.fulfilled, (state, action) => {
         const { messages, conversationId, meta: responseMeta } = action.payload;

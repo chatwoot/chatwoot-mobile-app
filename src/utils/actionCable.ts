@@ -17,7 +17,7 @@ import {
   transformNotificationCreatedResponse,
   transformNotificationRemovedResponse,
 } from './camelCaseKeys';
-import { addNotification } from '@/store/notification/notificationSlice';
+import { addNotification, updateNotification } from '@/store/notification/notificationSlice';
 import { setCurrentUserAvailability, setCurrentUserWorkPreferences } from '@/store/auth/authSlice';
 import { removeNotification } from '@/store/notification/notificationSlice';
 import {
@@ -89,6 +89,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'conversation.typing_off': this.onTypingOff,
       'contact.updated': this.onContactUpdate,
       'notification.created': this.onNotificationCreated,
+      'notification.updated': this.onNotificationUpdated,
       'notification.deleted': this.onNotificationRemoved,
       'presence.update': this.onPresenceUpdate,
       'voice_call.incoming': this.onVoiceCallIncoming,
@@ -284,6 +285,10 @@ class ActionCableConnector extends BaseActionCableConnector {
     store.dispatch(addNotification(notification));
   };
 
+  onNotificationUpdated = (data: NotificationCreatedResponse) => {
+    store.dispatch(updateNotification(transformNotificationCreatedResponse(data)));
+  };
+
   onNotificationRemoved = (data: NotificationRemovedResponse) => {
     const notification: NotificationRemovedResponse = transformNotificationRemovedResponse(data);
     store.dispatch(removeNotification(notification));
@@ -343,12 +348,41 @@ class ActionCableConnector extends BaseActionCableConnector {
 }
 
 let currentConnector: ActionCableConnector | null = null;
+const reconnectListeners = new Set<() => void>();
+const disconnectListeners = new Set<() => void>();
 
 export default {
   init({ pubSubToken, webSocketUrl, accountId, userId }: ActionCableConfig) {
     currentConnector?.disconnect();
     currentConnector = new ActionCableConnector(pubSubToken, webSocketUrl, accountId, userId);
+    const connector = currentConnector;
+    connector.onReconnect = () => {
+      if (currentConnector === connector) reconnectListeners.forEach(listener => listener());
+    };
+    connector.onDisconnect = () => {
+      if (currentConnector === connector) disconnectListeners.forEach(listener => listener());
+    };
     return currentConnector;
+  },
+
+  disconnect(connector: ActionCableConnector) {
+    if (currentConnector !== connector) return;
+    currentConnector = null;
+    connector.disconnect();
+  },
+
+  subscribeToReconnect(listener: () => void): () => void {
+    reconnectListeners.add(listener);
+    return () => {
+      reconnectListeners.delete(listener);
+    };
+  },
+
+  subscribeToDisconnect(listener: () => void): () => void {
+    disconnectListeners.add(listener);
+    return () => {
+      disconnectListeners.delete(listener);
+    };
   },
 
   ensureConnected() {

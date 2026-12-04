@@ -47,7 +47,10 @@ import {
 import type { AxiosRequestConfig } from 'axios';
 
 export class ConversationService {
-  static async getConversations(payload: ConversationPayload): Promise<ConversationListResponse> {
+  static async getConversations(
+    payload: ConversationPayload,
+    signal?: AbortSignal,
+  ): Promise<ConversationListResponse> {
     const { status, assigneeType, page, sortBy, inboxId = 0 } = payload;
 
     const params = {
@@ -59,6 +62,7 @@ export class ConversationService {
     };
     const response = await apiService.get<ConversationListAPIResponse>('conversations', {
       params,
+      ...(signal && { signal }),
     });
     const {
       data: { payload: conversations, meta },
@@ -81,7 +85,10 @@ export class ConversationService {
     };
   }
 
-  static async fetchPreviousMessages(payload: MessagesPayload): Promise<MessagesResponse> {
+  static async fetchPreviousMessages(
+    payload: MessagesPayload,
+    signal?: AbortSignal,
+  ): Promise<MessagesResponse> {
     const { conversationId, beforeId, afterId } = payload;
 
     const params: Record<string, number> = {};
@@ -96,6 +103,7 @@ export class ConversationService {
       `conversations/${conversationId}/messages`,
       {
         params,
+        ...(signal && { signal }),
       },
     );
     const { meta, payload: messages } = response.data;

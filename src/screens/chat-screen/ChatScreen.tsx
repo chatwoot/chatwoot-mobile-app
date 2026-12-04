@@ -22,9 +22,6 @@ import {
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { selectCurrentUserAccountId } from '@/store/auth/authSelectors';
 
-import { notificationActions } from '@/store/notification/notificationAction';
-import { MarkAsReadPayload } from '@/store/notification/notificationTypes';
-import { PrimaryActorType } from '@/types/Notification';
 import { assignableAgentActions } from '@/store/assignable-agent/assignableAgentActions';
 import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { conversationActions } from '@/store/conversation/conversationActions';
@@ -129,7 +126,7 @@ const ChatScreen = (props: ChatScreenProps) => {
   const splitView = useSplitView();
   const sideTabBar = useSideTabBarLayout();
   const paneTopMargin = sideTabBar?.contentTopPadding ?? 0;
-  const { conversationId, primaryActorId, primaryActorType } = props.route.params;
+  const { conversationId } = props.route.params;
   const dispatch = useAppDispatch();
 
   const conversationError = useAppSelector(state => selectConversationError(state));
@@ -154,18 +151,6 @@ const ChatScreen = (props: ChatScreenProps) => {
     dispatch(macroActions.fetchMacros());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId]);
-
-  useEffect(() => {
-    if (primaryActorId && primaryActorType) {
-      const payload: MarkAsReadPayload = {
-        primaryActorId,
-        primaryActorType: primaryActorType as PrimaryActorType,
-      };
-      dispatch(notificationActions.markAsRead(payload));
-    }
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [primaryActorId, primaryActorType]);
 
   // Unfolding hands chat to split view.
   const isSplitLayout = useIsSplitLayout();

@@ -91,6 +91,7 @@ import { CONVERSATION_PERMISSIONS } from '@/constants/permissions';
 import { selectAllInboxes } from '@/store/inbox/inboxSelectors';
 import { isVoiceCallEnabled } from '@/utils/inboxUtils';
 import { useAppDispatch, useAppSelector } from '@/hooks';
+import { stopAndroidPushRegistration } from '@/hooks/useAndroidPushRegistration';
 import { showToast } from '@/utils/toastUtils';
 import { PaneHeader } from '@/navigation/split/PaneHeader';
 import { PageHeader } from '@/navigation/split/PageHeader';
@@ -264,11 +265,13 @@ const SettingsScreen = () => {
   // };
 
   const onClickLogout = useCallback(async () => {
+    const androidToken = Platform.OS === 'android' ? stopAndroidPushRegistration() : undefined;
     // Server hangup requires the current session.
     await dispatch(callActions.endLocalCalls()).catch(() => {});
     await AsyncStorage.removeItem('cwCookie');
     await RecentSearches.clearAll();
-    await dispatch(settingsActions.removeDevice({ pushToken }));
+    const token = androidToken ? await androidToken : pushToken;
+    if (token) await dispatch(settingsActions.removeDevice({ pushToken: token }));
     const voipToken = getVoipToken();
     if (voipToken) await dispatch(settingsActions.removeDevice({ pushToken: voipToken }));
     dispatch(logout());

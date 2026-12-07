@@ -35,6 +35,9 @@ patchedDependencies:
   react-native-audio-recorder-player@3.6.12:
     hash: e9cc4ab7124deb919a7fef06b1ec66eede1ca660a704682c92f94da602d198d2
     path: patches/react-native-audio-recorder-player@3.6.12.patch
+  react-native-image-picker@7.2.3:
+    hash: 496d0427ed68f5eed0a922fb7be1f142b2b6ddb832658aa810dca5d3c1ada412
+    path: patches/react-native-image-picker@7.2.3.patch
   react-native-ios-context-menu@3.2.1:
     hash: 24b14e5e030d04f51b23591086b5e1fd490740e4d67497296e13cf129b6435ab
     path: patches/react-native-ios-context-menu@3.2.1.patch
@@ -237,7 +240,7 @@ importers:
         version: 2.32.0(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       react-native-image-picker:
         specifier: ^7.1.2
-        version: 7.2.3(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
+        version: 7.2.3(patch_hash=496d0427ed68f5eed0a922fb7be1f142b2b6ddb832658aa810dca5d3c1ada412)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       react-native-incall-manager:
         specifier: 4.3.0
         version: 4.3.0(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))
@@ -14648,7 +14651,7 @@ snapshots:
       react: 19.2.3
       react-native: 0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3)
 
-  react-native-image-picker@7.2.3(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3):
+  react-native-image-picker@7.2.3(patch_hash=496d0427ed68f5eed0a922fb7be1f142b2b6ddb832658aa810dca5d3c1ada412)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3):
     dependencies:
       react: 19.2.3
       react-native: 0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3)

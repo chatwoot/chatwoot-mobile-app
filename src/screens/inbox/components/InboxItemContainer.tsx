@@ -7,7 +7,6 @@ import Animated from 'react-native-reanimated';
 import { notificationActions } from '@/store/notification/notificationAction';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import type { Notification } from '@/types/Notification';
-import type { MarkAsReadPayload } from '@/store/notification/notificationTypes';
 import { MarkAsRead, MarkAsUnRead, DeleteIcon } from '@/svg-icons';
 import { InboxItem } from './InboxItem';
 import { formatRelativeTime } from '@/utils/dateTimeUtils';
@@ -89,16 +88,12 @@ export const InboxItemContainerComponent = (props: InboxItemContainerProps) => {
 
   const markNotificationAsRead = useCallback(
     async ({ shouldShowToast = true } = {}) => {
-      const payload: MarkAsReadPayload = {
-        primaryActorId: item.primaryActorId,
-        primaryActorType: item.primaryActorType,
-      };
-      await dispatch(notificationActions.markAsRead(payload));
-      if (shouldShowToast) {
+      const result = await dispatch(notificationActions.markOneAsRead(item.id));
+      if (shouldShowToast && notificationActions.markOneAsRead.fulfilled.match(result)) {
         showToast({ message: i18n.t('NOTIFICATION.ALERTS.MARK_AS_READ') });
       }
     },
-    [dispatch, item.primaryActorId, item.primaryActorType],
+    [dispatch, item.id],
   );
 
   const markNotificationAsUnread = async () => {

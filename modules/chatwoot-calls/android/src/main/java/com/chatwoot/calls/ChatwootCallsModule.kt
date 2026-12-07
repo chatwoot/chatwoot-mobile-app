@@ -82,6 +82,17 @@ class ChatwootCallsModule : Module() {
     Name("ChatwootCalls")
 
     Events("onTwilioCallState", "onNativeCallAction", "onAudioRoute", "onTelecomUnavailable")
+    Function("setConversationCardSession") { origin: String, recipient: String ->
+      ConversationCards.setSession(context.applicationContext, origin, recipient)
+    }
+    Function("clearConversationCardSession") { ConversationCards.clearSession(context.applicationContext) }
+    Function("snapshotConversationCard") { origin: String, recipient: String, account: String, conversation: String ->
+      ConversationCards.snapshot(context.applicationContext, origin, recipient, account, conversation)
+    }
+    Function("pruneConversationCard") { origin: String, recipient: String, account: String, conversation: String, ids: List<String>, seenBefore: Double ->
+      ConversationCards.prune(context.applicationContext, origin, recipient, account, conversation, ids, seenBefore)
+    }
+
 
     OnCreate {
       AppVisibility.track(context.applicationContext as Application)

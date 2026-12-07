@@ -15,6 +15,7 @@ import { setStore } from './storeAccessor';
 import { contactListenerMiddleware } from './contact/contactListener';
 import { callListenerMiddleware } from './call/callListener';
 import { repairPersistedConversations } from './conversation/conversationPersistUtils';
+import { repairPersistedNotifications } from './notification/notificationPersistUtils';
 import { setSentryUser } from '@/utils/sentryUtils';
 import {
   getRootStoredState,
@@ -41,7 +42,7 @@ const persistConfig = {
     if (!state?._persist?.version || state._persist.version < ROOT_PERSIST_VERSION) {
       return withoutSessionSlices(appReducer(undefined, { type: 'INIT' }));
     }
-    return withoutSessionSlices(repairPersistedConversations(state));
+    return withoutSessionSlices(repairPersistedNotifications(repairPersistedConversations(state)));
   },
 };
 

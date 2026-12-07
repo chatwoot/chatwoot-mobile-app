@@ -14,6 +14,11 @@ class BaseActionCableConnector {
   protected accountId: number;
   private consumer: ReturnType<typeof ActionCable.createConsumer>;
   private presenceInterval: ReturnType<typeof setInterval>;
+  private active = true;
+  private hasConnected = false;
+
+  onReconnect: () => void = () => {};
+  onDisconnect: () => void = () => {};
 
   constructor(pubSubToken: string, webSocketUrl: string, accountId: number, userId: number) {
     const connectActionCable = ActionCable.createConsumer(webSocketUrl);
@@ -38,17 +43,18 @@ class BaseActionCableConnector {
 
     channel.on('received', this.onReceived);
     channel.on('connected', this.handleConnected);
-    channel.on('disconnect', this.handleDisconnected);
+    channel.on('disconnected', this.handleDisconnected);
 
     this.events = {};
     this.accountId = accountId;
 
     this.presenceInterval = setInterval(() => {
-      cable.channel(channelName).perform('update_presence');
+      channel.perform('update_presence');
     }, PRESENCE_INTERVAL);
   }
 
   disconnect = (): void => {
+    this.active = false;
     clearInterval(this.presenceInterval);
     this.consumer.disconnect();
   };
@@ -63,7 +69,7 @@ class BaseActionCableConnector {
   };
 
   private onReceived = ({ event, data }: ActionCableEvent = { event: '', data: null }): void => {
-    if (this.isAValidEvent(data)) {
+    if (this.active && data && this.isAValidEvent(data)) {
       if (this.events[event] && typeof this.events[event] === 'function') {
         this.events[event](data);
       }
@@ -71,11 +77,16 @@ class BaseActionCableConnector {
   };
 
   private handleConnected = (): void => {
+    if (!this.active) return;
     console.log('Connected to ActionCable');
+    if (this.hasConnected) this.onReconnect();
+    this.hasConnected = true;
   };
 
   private handleDisconnected = (): void => {
+    if (!this.active) return;
     console.log('Disconnected from ActionCable');
+    this.onDisconnect();
   };
 }
 

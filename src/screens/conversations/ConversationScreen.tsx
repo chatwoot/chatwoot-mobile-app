@@ -1,6 +1,8 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, RefreshControl, StatusBar } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import actionCableConnector from '@/utils/actionCable';
 import Animated, { LinearTransition, SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SplitView } from '@/navigation/split/SplitView';
@@ -26,7 +28,7 @@ import { ActionTabs } from '@/components-next';
 import { Sheet } from '@/components-next/common/sheet/Sheet';
 
 import { EmptyStateIcon } from '@/svg-icons';
-import { SCREENS, LAST_ACTIVE_TIMESTAMP_KEY, LAST_ACTIVE_TIMESTAMP_THRESHOLD } from '@/constants';
+import { SCREENS, LAST_ACTIVE_TIMESTAMP_KEY } from '@/constants';
 import {
   ConversationListStateProvider,
   useConversationListStateContext,
@@ -49,7 +51,12 @@ import {
 import { selectFilters, FilterState } from '@/store/conversation/conversationFilterSlice';
 import { ConversationPayload } from '@/store/conversation/conversationTypes';
 import { clearAllConversations } from '@/store/conversation/conversationSlice';
-import { selectUserId, selectCurrentUserAccountId } from '@/store/auth/authSelectors';
+import {
+  selectUserId,
+  selectCurrentUserAccountId,
+  selectPubSubToken,
+} from '@/store/auth/authSelectors';
+import { selectWebSocketUrl } from '@/store/settings/settingsSelectors';
 import { clearAllContacts } from '@/store/contact/contactSlice';
 import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentSlice';
 
@@ -87,6 +94,10 @@ const ConversationList = ({
   const dispatch = useAppDispatch();
   const tabBarHeight = useTabBarHeight();
   const [appState, setAppState] = useState(AppState.currentState);
+  const isFocused = useIsFocused();
+  const refreshRef = useRef<() => void>(() => {});
+  const dirtyRef = useRef(false);
+  const recoveryRef = useRef<{ abort: () => void } | null>(null);
 
   // This is used to prevent the infinite scrolling before the list is ready
   const [isFlashListReady, setFlashListReady] = useState(false);
@@ -96,6 +107,8 @@ const ConversationList = ({
   const [pageNumber, setPageNumber] = useState(1);
   const userId = useAppSelector(selectUserId);
   const accountId = useAppSelector(selectCurrentUserAccountId);
+  const token = useAppSelector(selectPubSubToken);
+  const socketUrl = useAppSelector(selectWebSocketUrl);
 
   // This is used to store the index of the item that is currently selected
   const { openedRowIndex } = useConversationListStateContext();
@@ -165,15 +178,8 @@ const ConversationList = ({
   }, [clearAndFetchConversations, filters]);
 
   const checkAppStateAndFetchConversations = useCallback(async () => {
-    const lastActiveTimestamp = await AsyncStorage.getItem(LAST_ACTIVE_TIMESTAMP_KEY);
-    if (lastActiveTimestamp) {
-      const currentTimestamp = Date.now();
-      const difference = currentTimestamp - parseInt(lastActiveTimestamp);
-      if (difference > LAST_ACTIVE_TIMESTAMP_THRESHOLD) {
-        clearAndFetchConversations(filters);
-      }
-    }
-  }, [clearAndFetchConversations, filters]);
+    refreshRef.current();
+  }, []);
 
   // Update conversations when app comes to foreground from background
   useEffect(() => {
@@ -213,6 +219,42 @@ const ConversationList = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      if (!active || recoveryRef.current) return;
+      dirtyRef.current = false;
+      const request = dispatch(
+        conversationActions.fetchConversations({
+          status: filters.status,
+          assigneeType: filters.assignee_type,
+          page: 1,
+          sortBy: filters.sort_by,
+          inboxId: parseInt(filters.inbox_id),
+          recovery: true,
+        }),
+      );
+      recoveryRef.current = request;
+      await request;
+      if (recoveryRef.current === request) recoveryRef.current = null;
+      if (active && dirtyRef.current && isFocused) refresh();
+    };
+    refreshRef.current = () => {
+      if (recoveryRef.current) return;
+      dirtyRef.current = true;
+      if (isFocused) refresh();
+    };
+    const unsubscribe = actionCableConnector.subscribeToReconnect(refreshRef.current);
+    if (isFocused && dirtyRef.current) refresh();
+    return () => {
+      active = false;
+      unsubscribe();
+      recoveryRef.current?.abort();
+      recoveryRef.current = null;
+      refreshRef.current = () => {};
+    };
+  }, [accountId, userId, token, socketUrl, dispatch, filters, isFocused]);
 
   const onChangePageNumber = () => {
     const nextPageNumber = pageNumber + 1;

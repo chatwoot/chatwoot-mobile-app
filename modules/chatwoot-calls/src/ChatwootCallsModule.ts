@@ -31,6 +31,22 @@ declare class ChatwootCallsModule extends NativeModule<ChatwootCallsModuleEvents
   stopOngoingCall?(callSid: string, reason: string): void;
   rememberCall?(callSid: string, details: Record<string, string>): void;
   setSignedIn?(signedIn: boolean): void;
+  setConversationCardSession?(origin: string, recipient: string): boolean;
+  clearConversationCardSession?(): void;
+  snapshotConversationCard?(
+    origin: string,
+    recipient: string,
+    account: string,
+    conversation: string,
+  ): string[];
+  pruneConversationCard?(
+    origin: string,
+    recipient: string,
+    account: string,
+    conversation: string,
+    ids: string[],
+    seenBefore: number,
+  ): void;
   queueEnd?(callSid: string): void;
   endRingingCall?(callSid: string): void;
   markCallAnswering?(callSid: string): void;

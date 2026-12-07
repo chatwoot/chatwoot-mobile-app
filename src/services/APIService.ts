@@ -50,10 +50,16 @@ function deviceHeaders(): Record<string, string> {
 export type AccountScopedRequestConfig = AxiosRequestConfig & {
   accountId?: number;
   quietStatuses?: number[];
+  sessionCurrent?: () => boolean;
 };
 
 const namesItsAccount = (config?: AxiosRequestConfig) =>
   !!(config as AccountScopedRequestConfig | undefined)?.accountId;
+
+const isPreviousSession = (config?: AxiosRequestConfig) => {
+  const guard = (config as AccountScopedRequestConfig | undefined)?.sessionCurrent;
+  return guard !== undefined && !guard();
+};
 
 class APIService {
   private static instance: APIService;
@@ -87,6 +93,7 @@ class APIService {
   private setupInterceptors() {
     this.api.interceptors.request.use(
       async (config: AxiosRequestConfig): Promise<InternalAxiosRequestConfig> => {
+        if (isPreviousSession(config)) throw new axios.CanceledError('Ignoring previous session');
         const headers = this.getHeaders();
         const store = getStore();
         const state = store.getState();
@@ -111,6 +118,9 @@ class APIService {
 
     this.api.interceptors.response.use(
       (response: AxiosResponse) => {
+        if (isPreviousSession(response.config)) {
+          return Promise.reject(new axios.CanceledError('Ignoring previous session'));
+        }
         // Drop responses for a previous account so stale data can't repopulate the UI.
         if (!namesItsAccount(response.config) && isForPreviousAccount(response.config.url)) {
           return Promise.reject(
@@ -122,6 +132,9 @@ class APIService {
       async (error: AxiosError) => {
         if (axios.isCancel(error)) {
           return Promise.reject(error);
+        }
+        if (isPreviousSession(error.config)) {
+          return Promise.reject(new axios.CanceledError('Ignoring previous session'));
         }
         // Ignore errors for a previous account before global handling (avoids a stale 401
         // logging out or a stale error toast for the account just switched away from).

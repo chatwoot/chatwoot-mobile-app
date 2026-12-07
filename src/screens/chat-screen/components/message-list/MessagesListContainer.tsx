@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppSelector, useAppDispatch } from '@/hooks';
 import { useChatWindowContext, useRefsContext } from '@/context';
 import { AppState, Platform, View, ActivityIndicator } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { KeyboardGestureArea } from 'react-native-keyboard-controller';
 import { flatMap } from 'lodash';
 import useDeepCompareEffect from 'use-deep-compare-effect';
@@ -20,15 +21,25 @@ import { MessagesList } from './MessagesList';
 import { useScrollToMessage } from './useScrollToMessage';
 import { useTailwind } from '@/theme/useTailwind';
 import { conversationParticipantActions } from '@/store/conversation-participant/conversationParticipantActions';
-import { MESSAGE_TYPES, SCREENS } from '@/constants';
+import { MESSAGE_TYPES } from '@/constants';
 import { Message } from '@/types';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
-import { selectUserId } from '@/store/auth/authSelectors';
-import { getCurrentRouteName } from '@/utils/navigationUtils';
+import {
+  selectCurrentUserAccountId,
+  selectPubSubToken,
+  selectUserId,
+} from '@/store/auth/authSelectors';
+import { selectWebSocketUrl } from '@/store/settings/settingsSelectors';
+import actionCableConnector from '@/utils/actionCable';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 
 type DateSeparator = { date: string; type: 'date' };
 type MessageOrDate = Message | DateSeparator;
+type RecoveryRequest = Promise<unknown> & { abort: () => void };
+const activeRecoveries = new Map<
+  string,
+  { cursor: number | null; request: RecoveryRequest; users: number }
+>();
 
 /**
  * Determines if a message should be grouped with the next message and previous message
@@ -88,7 +99,8 @@ const PlatformSpecificKeyboardWrapperComponent =
 export const MessagesListContainer = () => {
   const tailwind = useTailwind();
   const paneRightInset = usePaneRightInset();
-  const [appState, setAppState] = useState(AppState.currentState);
+  const appState = useRef(AppState.currentState);
+  const isFocused = useIsFocused();
   const { conversationId, messageId, scrollToMessageId, setScrollToMessageId } =
     useChatWindowContext();
   const dispatch = useAppDispatch();
@@ -106,6 +118,28 @@ export const MessagesListContainer = () => {
   const isLoadingMessages = useAppSelector(selectIsLoadingMessages);
   const messages = useAppSelector(state => getMessagesByConversationId(state, { conversationId }));
   const attachments = useAppSelector(selectAttachments);
+  const accountId = useAppSelector(selectCurrentUserAccountId);
+  const token = useAppSelector(selectPubSubToken);
+  const userId = useAppSelector(selectUserId);
+  const socketUrl = useAppSelector(selectWebSocketUrl);
+  const cursorRef = useRef<number | null>(null);
+  const frozenCursorRef = useRef<number | null | undefined>(undefined);
+  const recoveryRef = useRef<{ abort: () => void } | null>(null);
+  const recoveryGenerationRef = useRef(0);
+  const identity = `${accountId}:${userId}:${token}:${socketUrl}:${conversationId}`;
+  const identityRef = useRef(identity);
+  if (identityRef.current !== identity) {
+    identityRef.current = identity;
+    cursorRef.current = null;
+    frozenCursorRef.current = undefined;
+  }
+  if (isAllNewerMessagesFetched && frozenCursorRef.current === undefined && !recoveryRef.current) {
+    cursorRef.current = messages.reduce<number | null>(
+      (cursor, message) =>
+        typeof message.id === 'number' && message.id > (cursor ?? 0) ? message.id : cursor,
+      null,
+    );
+  }
 
   const { setAddMenuOptionSheetState } = useChatWindowContext();
   const { messageListRef } = useRefsContext();
@@ -212,28 +246,111 @@ export const MessagesListContainer = () => {
     [conversationId, dispatch, lastMessageId, firstMessageId],
   );
 
-  // Update messages when app comes to foreground from background
   useEffect(() => {
-    const appStateListener = AppState.addEventListener('change', nextAppState => {
-      if (appState.match(/inactive|background/) && nextAppState === 'active') {
-        const routeName = getCurrentRouteName();
-        // Only refresh to the latest page when already at the newest edge. While a
-        // search window (older messages) is showing, refreshing would prepend the
-        // latest page with a gap and disable newer pagination.
-        if (routeName && SCREENS.CHAT === routeName && isAllNewerMessagesFetched) {
-          dispatch(
-            conversationActions.fetchPreviousMessages({
-              conversationId,
-            }),
-          );
-        }
-      }
-      setAppState(nextAppState);
-    });
-    return () => {
-      appStateListener?.remove();
+    let active = true;
+    const freeze = () => {
+      recoveryGenerationRef.current += 1;
+      if (frozenCursorRef.current === undefined) frozenCursorRef.current = cursorRef.current;
     };
-  }, [appState, conversationId, dispatch, isAllNewerMessagesFetched]);
+    const recover = async () => {
+      if (
+        !active ||
+        recoveryRef.current ||
+        !isAllNewerMessagesFetched ||
+        isSearchLoading ||
+        !isFocused ||
+        appState.current !== 'active'
+      )
+        return;
+      if (frozenCursorRef.current === undefined) frozenCursorRef.current = cursorRef.current;
+      const generation = recoveryGenerationRef.current;
+      const cursor = frozenCursorRef.current ?? null;
+      let shared = activeRecoveries.get(identity);
+      if (shared && shared.cursor !== cursor) {
+        let cancelled = false;
+        const waiting = {
+          abort: () => {
+            cancelled = true;
+          },
+        };
+        recoveryRef.current = waiting;
+        await shared.request;
+        if (recoveryRef.current === waiting) recoveryRef.current = null;
+        if (active && !cancelled) recover();
+        return;
+      }
+      if (!shared) {
+        const request = dispatch(
+          conversationActions.recoverMessages({ conversationId, afterId: cursor }),
+        );
+        shared = { cursor, request, users: 0 };
+        activeRecoveries.set(identity, shared);
+        const entry = shared;
+        request.then(() => {
+          if (activeRecoveries.get(identity) === entry) activeRecoveries.delete(identity);
+        });
+      }
+      const entry = shared;
+      entry.users += 1;
+      let released = false;
+      const subscription = {
+        abort: () => {
+          if (released) return;
+          released = true;
+          entry.users -= 1;
+          if (entry.users === 0 && activeRecoveries.get(identity) === entry) {
+            activeRecoveries.delete(identity);
+            entry.request.abort();
+          }
+        },
+      };
+      recoveryRef.current = subscription;
+      const result = await entry.request;
+      subscription.abort();
+      if (recoveryRef.current === subscription) recoveryRef.current = null;
+      if (!active || !conversationActions.recoverMessages.fulfilled.match(result)) return;
+      if (generation !== recoveryGenerationRef.current) {
+        recover();
+        return;
+      }
+      cursorRef.current =
+        result.payload.messages.reduce(
+          (max, message) => (typeof message.id === 'number' ? Math.max(max, message.id) : max),
+          frozenCursorRef.current ?? 0,
+        ) || null;
+      frozenCursorRef.current = undefined;
+      console.log('ActionCable messages recovered:', result.payload.messages.length);
+    };
+    const unsubscribeDisconnect = actionCableConnector.subscribeToDisconnect(freeze);
+    const unsubscribeReconnect = actionCableConnector.subscribeToReconnect(recover);
+    const listener = AppState.addEventListener('change', nextState => {
+      const wasActive = appState.current === 'active';
+      appState.current = nextState;
+      if (nextState !== 'active') freeze();
+      else if (!wasActive) recover();
+    });
+    if (frozenCursorRef.current !== undefined) recover();
+    return () => {
+      active = false;
+      recoveryRef.current?.abort();
+      recoveryRef.current = null;
+      unsubscribeDisconnect();
+      unsubscribeReconnect();
+      listener.remove();
+    };
+  }, [
+    identity,
+    accountId,
+    token,
+    userId,
+    socketUrl,
+    conversationId,
+    messageId,
+    dispatch,
+    isAllNewerMessagesFetched,
+    isSearchLoading,
+    isFocused,
+  ]);
 
   // Inverted list: older history is at the end of the data, fetched when the
   // user scrolls to the bottom (visually the top).
@@ -303,7 +420,6 @@ export const MessagesListContainer = () => {
   const { inboxId } = conversation || {};
   const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : undefined));
   const isEmailInbox = isAnEmailChannel(inbox);
-  const userId = useAppSelector(selectUserId);
 
   const clearScrollToMessageId = useCallback(
     () => setScrollToMessageId(undefined),

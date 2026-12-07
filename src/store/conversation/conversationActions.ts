@@ -41,6 +41,11 @@ import {
 } from '@/utils/messageUtils';
 import { transformMessage } from '@/utils/camelCaseKeys';
 import { Platform } from 'react-native';
+import {
+  notificationActions,
+  type NotificationReadState,
+} from '@/store/notification/notificationAction';
+import { snapshotConversationCard, pruneConversationCard } from '@/services/voice/chatwootCalls';
 
 const getSendMessageContentType = (file?: SendMessagePayload['file']) => {
   if (!file) return 'application/json';
@@ -50,9 +55,12 @@ const getSendMessageContentType = (file?: SendMessagePayload['file']) => {
 export const conversationActions = {
   fetchConversations: createAsyncThunk<ConversationListResponse, ConversationPayload>(
     'conversations/fetchConversations',
-    async (payload, { rejectWithValue }) => {
+    async (payload, { rejectWithValue, signal }) => {
       try {
-        return await ConversationService.getConversations(payload);
+        return await ConversationService.getConversations(
+          payload,
+          payload.recovery ? signal : undefined,
+        );
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {
@@ -74,6 +82,41 @@ export const conversationActions = {
         }
         return rejectWithValue(response.data);
       }
+    },
+  ),
+  recoverMessages: createAsyncThunk<MessagesResponse, MessagesPayload>(
+    'conversations/recoverMessages',
+    async (payload, { signal }) => {
+      const first = await ConversationService.fetchPreviousMessages(payload, signal);
+      if (signal.aborted || payload.afterId == null || first.messages.length < 100) return first;
+
+      const messages: Message[] = [];
+      const fetchRange = async (afterId: number, beforeId: number): Promise<void> => {
+        if (signal.aborted) return;
+        const page = await ConversationService.fetchPreviousMessages(
+          {
+            conversationId: payload.conversationId,
+            afterId,
+            beforeId,
+          },
+          signal,
+        );
+        if (signal.aborted) return;
+        if (page.messages.length < 1000) {
+          messages.push(...page.messages);
+          return;
+        }
+        if (beforeId - afterId <= 1) throw new Error('Message recovery range cannot be split');
+        const pivots = [...new Set(page.messages.map(message => message.id))]
+          .filter(id => Number.isSafeInteger(id) && id > afterId && id < beforeId)
+          .sort((a, b) => a - b);
+        const split =
+          pivots[Math.floor(pivots.length / 2)] ?? afterId + Math.floor((beforeId - afterId) / 2);
+        await fetchRange(afterId, split);
+        await fetchRange(split, beforeId);
+      };
+      await fetchRange(payload.afterId + 1, Number.MAX_SAFE_INTEGER);
+      return { ...first, messages };
     },
   ),
   fetchPreviousMessages: createAsyncThunk<MessagesResponse, MessagesPayload>(
@@ -283,10 +326,76 @@ export const conversationActions = {
   markMessageRead: createAsyncThunk<
     MarkMessageReadOrUnreadResponse,
     MarkMessageReadPayload,
-    { rejectValue: ApiErrorResponse }
-  >('conversations/markMessageRead', async (payload, { rejectWithValue }) => {
+    { rejectValue: ApiErrorResponse; state: NotificationReadState }
+  >('conversations/markMessageRead', async (payload, { rejectWithValue, getState, dispatch }) => {
+    const initial = getState();
+    const accountId = initial.auth.user?.account_id;
+    const generation = initial.notifications.generation;
+    const userId = initial.auth.user?.id;
+    const cardIds =
+      initial.auth.headers && accountId && userId
+        ? snapshotConversationCard(
+            initial.settings.installationUrl,
+            String(userId),
+            String(accountId),
+            String(payload.conversationId),
+          )
+        : [];
+    const known = Object.values(initial.notifications.entities)
+      .filter(
+        n =>
+          n &&
+          !n.readAt &&
+          n.primaryActorType === 'Conversation' &&
+          n.primaryActor?.id === payload.conversationId &&
+          (n.accountId == null || n.accountId === accountId),
+      )
+      .map(n => ({ id: n!.id, version: initial.notifications.versions[n!.id] ?? 0 }));
     try {
-      return await ConversationService.markMessageRead(payload);
+      const result = await ConversationService.markMessageRead(payload);
+      const current = getState();
+      const seenBefore = Math.floor(result.agentLastSeenAt) * 1000;
+      if (
+        cardIds.length > 0 &&
+        Number.isSafeInteger(seenBefore) &&
+        seenBefore > 0 &&
+        accountId &&
+        userId &&
+        initial.auth.headers &&
+        current.auth.headers === initial.auth.headers &&
+        current.auth.user?.id === userId &&
+        current.auth.user?.account_id === accountId &&
+        current.settings.installationUrl === initial.settings.installationUrl &&
+        current.notifications.generation === generation
+      ) {
+        pruneConversationCard(
+          initial.settings.installationUrl,
+          String(userId),
+          String(accountId),
+          String(payload.conversationId),
+          cardIds,
+          seenBefore,
+        );
+      }
+      for (const { id, version } of known) {
+        const state = getState();
+        const notification = state.notifications.entities[id];
+        if (
+          !accountId ||
+          state.auth.user?.account_id !== accountId ||
+          state.auth.user?.id !== userId ||
+          state.notifications.generation !== generation
+        )
+          break;
+        if (
+          notification &&
+          !notification.readAt &&
+          (state.notifications.versions[id] ?? 0) === version
+        ) {
+          await dispatch(notificationActions.markOneAsRead(id));
+        }
+      }
+      return result;
     } catch (error) {
       const { response } = error as AxiosError<ApiErrorResponse>;
       if (!response) {

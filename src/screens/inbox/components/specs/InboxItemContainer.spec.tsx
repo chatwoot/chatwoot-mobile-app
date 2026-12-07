@@ -5,6 +5,7 @@ import { Swipeable } from '@/components-next';
 import { useAppDispatch } from '@/hooks';
 import { useSplitView } from '@/navigation/split/SplitViewContext';
 import { conversationActions } from '@/store/conversation/conversationActions';
+import { showToast } from '@/utils/toastUtils';
 import type { Notification } from '@/types/Notification';
 
 jest.mock('react-native-reanimated', () => {
@@ -34,7 +35,16 @@ jest.mock('@/store/conversation/conversationActions', () => ({
   conversationActions: { fetchConversation: jest.fn() },
 }));
 jest.mock('@/store/notification/notificationAction', () => ({
-  notificationActions: { markAsRead: jest.fn(() => ({ type: 'read' })) },
+  notificationActions: {
+    markOneAsRead: Object.assign(
+      jest.fn(() => ({ type: 'read' })),
+      {
+        fulfilled: {
+          match: (action: { type?: string } | undefined) => action?.type === 'read/fulfilled',
+        },
+      },
+    ),
+  },
 }));
 jest.mock('@/store/inbox/inboxSelectors', () => ({ selectInboxById: jest.fn() }));
 jest.mock('@/i18n', () => ({ t: (key: string) => key }));
@@ -100,4 +110,29 @@ describe('unfolded Duo notification selection', () => {
     });
     expect(openConversation).toHaveBeenCalledWith(11);
   });
+});
+
+it('shows read success only for a fulfilled request', async () => {
+  const dispatch = jest.fn().mockResolvedValue({ type: 'read/rejected' });
+  (useAppDispatch as jest.Mock).mockReturnValue(dispatch);
+  (useSplitView as jest.Mock).mockReturnValue(null);
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      <InboxItemContainerComponent
+        item={notification(11)}
+        index={0}
+        openedRowIndex={{ value: null } as never}
+      />,
+    );
+  });
+  await act(async () => {
+    renderer.root.findByType(Swipeable).props.handleLeftElementPress();
+  });
+  expect(showToast).not.toHaveBeenCalled();
+  dispatch.mockResolvedValue({ type: 'read/fulfilled' });
+  await act(async () => {
+    renderer.root.findByType(Swipeable).props.handleLeftElementPress();
+  });
+  expect(showToast).toHaveBeenCalledWith({ message: 'NOTIFICATION.ALERTS.MARK_AS_READ' });
 });

@@ -146,6 +146,13 @@
   },
   "private": true,
   "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-web-browser"
+        ]
+      }
+    },
     "install": {
       "exclude": [
         "@kesha-antonov/react-native-action-cable"
@@ -195,7 +202,8 @@
       "react-native-modal": "patches/react-native-modal.patch",
       "expo-modules-jsi@57.0.3": "patches/expo-modules-jsi@57.0.3.patch",
       "react-native-reanimated@4.5.5": "patches/react-native-reanimated@4.5.5.patch",
-      "react-native-ios-context-menu@3.2.1": "patches/react-native-ios-context-menu@3.2.1.patch"
+      "react-native-ios-context-menu@3.2.1": "patches/react-native-ios-context-menu@3.2.1.patch",
+      "expo-web-browser@57.0.1": "patches/expo-web-browser@57.0.1.patch"
     },
     "overrides": {
       "@expo/dom-webview": "57.0.1",

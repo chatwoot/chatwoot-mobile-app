@@ -11,3 +11,25 @@ index 63fae48aeb169f0ec81798adc60f53304be9afcb..3e4ad9b2c5ba55108d7f447cb334a3f3
        action.subtitle =
             self.actionSubtitle
          ?? self.fallbackActionSubtitle;
+diff --git a/ios/RNIContextMenuView/RNIContextMenuViewContent.swift b/ios/RNIContextMenuView/RNIContextMenuViewContent.swift
+index c01e1ef8449defcc35b8513991de85c8e8acc07f..8c9716deb8fb01c2fdd458b2dbc36bc84ca3b3ff 100644
+--- a/ios/RNIContextMenuView/RNIContextMenuViewContent.swift
++++ b/ios/RNIContextMenuView/RNIContextMenuViewContent.swift
+@@ -245,9 +245,14 @@ public final class RNIContextMenuViewContent: UIView, RNIContentView {
+     self.customMenuPreviewTargetView ?? self;
+   };
+   
+-  var menuTargetedPreview: UITargetedPreview {
+-    .init(
+-      view: self.menuPreviewTargetView,
++  var menuTargetedPreview: UITargetedPreview? {
++    let targetView = self.menuPreviewTargetView;
++    guard targetView.window != nil else {
++      return nil;
++    };
++
++    return .init(
++      view: targetView,
+       parameters: self.menuPreviewParameters
+     );
+   };

@@ -1,6 +1,13 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
-import { StyleSheet, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { TrueSheet, type SheetDetent } from '@lodev09/react-native-true-sheet';
 
 import { tailwind } from '@/theme';
@@ -105,7 +112,7 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
   const maxContentHeight =
     maxHeight === undefined ? undefined : maxHeight <= 1 ? maxHeight * windowHeight : maxHeight;
 
-  return (
+  const sheet = (
     <TrueSheet
       ref={innerRef}
       name={name}
@@ -125,6 +132,21 @@ export const Sheet = forwardRef<SheetRef, SheetProps>((props, ref) => {
       {children}
     </TrueSheet>
   );
+
+  if (Platform.OS === 'android') {
+    // TrueSheet's Android view manager ignores style.pointerEvents, so its hidden host (a
+    // full-screen view) stays at PointerEvents.AUTO. Under an ancestor with zIndex (a header,
+    // for example) that host sits above the rest of the screen and swallows its touches.
+    // pointerEvents="none" is safe here because a presented sheet is reparented into a
+    // CoordinatorLayout on android.R.id.content, outside this view.
+    return (
+      <View pointerEvents="none" collapsable={false} style={styles.androidHostWrapper}>
+        {sheet}
+      </View>
+    );
+  }
+
+  return sheet;
 });
 
 Sheet.displayName = 'Sheet';
@@ -133,5 +155,9 @@ Sheet.displayName = 'Sheet';
 const styles = StyleSheet.create({
   content: {
     paddingTop: 20,
+  },
+  androidHostWrapper: {
+    ...StyleSheet.absoluteFill,
+    zIndex: -9999,
   },
 });

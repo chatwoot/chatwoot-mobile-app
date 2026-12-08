@@ -32,6 +32,9 @@ patchedDependencies:
   ffmpeg-kit-react-native@6.0.2:
     hash: 0cc82646cedf0e8bf24e518594c46bedd028c52ac2045724f76c8dd883a7d7b1
     path: patches/ffmpeg-kit-react-native.patch
+  metro@0.84.4:
+    hash: 3311285d3ff06ff147ed0951f5b59171824bc81484aad50405a491dc4fd2310e
+    path: patches/metro@0.84.4.patch
   react-native-audio-recorder-player@3.6.12:
     hash: e9cc4ab7124deb919a7fef06b1ec66eede1ca660a704682c92f94da602d198d2
     path: patches/react-native-audio-recorder-player@3.6.12.patch
@@ -8669,7 +8672,7 @@ snapshots:
 
   '@expo/metro@56.0.0':
     dependencies:
-      metro: 0.84.4
+      metro: 0.84.4(patch_hash=3311285d3ff06ff147ed0951f5b59171824bc81484aad50405a491dc4fd2310e)
       metro-babel-transformer: 0.84.4
       metro-cache: 0.84.4
       metro-cache-key: 0.84.4
@@ -10023,7 +10026,7 @@ snapshots:
       '@react-native/dev-middleware': 0.86.0
       debug: 4.4.3(supports-color@8.1.1)
       invariant: 2.2.4
-      metro: 0.84.4
+      metro: 0.84.4(patch_hash=3311285d3ff06ff147ed0951f5b59171824bc81484aad50405a491dc4fd2310e)
       metro-config: 0.84.4
       metro-core: 0.84.4
       semver: 7.8.5
@@ -13887,7 +13890,7 @@ snapshots:
       connect: 3.7.0
       flow-enums-runtime: 0.0.6
       jest-validate: 29.7.0
-      metro: 0.84.4
+      metro: 0.84.4(patch_hash=3311285d3ff06ff147ed0951f5b59171824bc81484aad50405a491dc4fd2310e)
       metro-cache: 0.84.4
       metro-core: 0.84.4
       metro-runtime: 0.84.4
@@ -13974,7 +13977,7 @@ snapshots:
       '@babel/parser': 7.29.7
       '@babel/types': 7.29.7
       flow-enums-runtime: 0.0.6
-      metro: 0.84.4
+      metro: 0.84.4(patch_hash=3311285d3ff06ff147ed0951f5b59171824bc81484aad50405a491dc4fd2310e)
       metro-babel-transformer: 0.84.4
       metro-cache: 0.84.4
       metro-cache-key: 0.84.4
@@ -13987,7 +13990,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  metro@0.84.4:
+  metro@0.84.4(patch_hash=3311285d3ff06ff147ed0951f5b59171824bc81484aad50405a491dc4fd2310e):
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/core': 7.27.1

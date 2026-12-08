@@ -6,8 +6,11 @@ module.exports = function (api) {
         'babel-preset-expo',
         {
           jsxImportSource: '@welldone-software/why-did-you-render',
+          worklets: false,
+          reanimated: false,
         },
       ],
     ],
+    plugins: [['react-native-worklets/plugin', { bundleMode: true }]],
   };
 };

@@ -26,6 +26,7 @@ import { notificationActions } from '@/store/notification/notificationAction';
 import { MarkAsReadPayload } from '@/store/notification/notificationTypes';
 import { PrimaryActorType } from '@/types/Notification';
 import { assignableAgentActions } from '@/store/assignable-agent/assignableAgentActions';
+import { teamActions } from '@/store/team/teamActions';
 import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { TAB_BAR_HEIGHT } from '@/constants';
@@ -113,6 +114,10 @@ const ChatScreenWrapper = (props: ChatScreenProps) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inboxId]);
+
+  useEffect(() => {
+    dispatch(teamActions.fetchTeams());
+  }, [dispatch]);
 
   return (
     <SlaPillVisibilityContext.Provider value={slaPillVisibility}>

@@ -203,6 +203,12 @@
     "TEAM": "Team",
     "PRIVATE_MSG_INPUT": "This will be visible only to Agents",
     "PRIVATE_NOTE_SHORT": "Private note",
+    "MENTION": {
+      "ALL": "All",
+      "AGENTS": "Agents",
+      "TEAMS": "Teams",
+      "NO_RESULTS": "No matches"
+    },
     "UNSUPPORTED_MESSAGE": "This message is unsupported. You can view this message on the Facebook / Instagram app.",
     "NOT_FOUND": {
       "TITLE": "Unable to fetch conversation",

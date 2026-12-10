@@ -1,13 +1,12 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { withAlpha } from '@/theme/withAlpha';
-import React, { ReactNode, useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BlurEvent,
   FocusEvent,
   Platform,
   Pressable,
   StyleSheet,
-  ScrollView,
   useWindowDimensions,
 } from 'react-native';
 import Animated, {
@@ -24,7 +23,7 @@ import { useChatWindowContext } from '@/context';
 import { Icon } from '@/components-next/common';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 
-import { MentionInput, MentionSuggestionsProps, Suggestion } from './mentions-input';
+import { MentionInput, MentionSuggestionsProps } from './mentions-input';
 import {
   setMessageContent,
   togglePrivateMessage,
@@ -35,7 +34,8 @@ import { REPLY_EDITOR_MODES } from '@/constants';
 import i18n from '@/i18n';
 import { createTypingIndicator } from '@chatwoot/utils';
 import { conversationActions } from '@/store/conversation/conversationActions';
-import { MentionUser } from './MentionUser';
+import { MentionSuggestions } from './MentionSuggestions';
+import { selectAllTeams } from '@/store/team/teamSelectors';
 import { Agent } from '@/types';
 
 type MessageTextInputProps = {
@@ -47,7 +47,6 @@ type MessageTextInputProps = {
   onExpand?: () => void;
   composer?: boolean;
 };
-type AgentSuggestion = Omit<Agent, 'id'> & Suggestion;
 
 export const Unlock = () => {
   const tailwind = useTailwind();
@@ -111,6 +110,8 @@ export const MessageTextInput = ({
     useChatWindowContext();
 
   const isPrivateMessage = useAppSelector(selectIsPrivateMessage);
+  const teams = useAppSelector(selectAllTeams);
+  const [isMentionListDismissed, setIsMentionListDismissed] = useState(false);
   const quoteMessage = useAppSelector(selectQuoteMessage);
 
   const dispatchTypingStatus = useCallback(
@@ -149,6 +150,7 @@ export const MessageTextInput = ({
   }, [typingIndicator]);
 
   const onChangeText = (text: string) => {
+    setIsMentionListDismissed(false);
     startTyping();
     dispatch(setMessageContent({ conversationId, content: text }));
   };
@@ -197,48 +199,17 @@ export const MessageTextInput = ({
     }
   };
 
-  const renderSuggestions: (
-    suggestions: Agent[],
-  ) => (props: MentionSuggestionsProps) => ReactNode =
-    suggestions =>
-    // eslint-disable-next-line react/display-name
-    ({ keyword, onSuggestionPress }) => {
-      if (keyword == null || !isPrivateMessage) {
-        return null;
-      }
-      const filteredSuggestions = suggestions.filter(one =>
-        one.name?.toLocaleLowerCase().includes(keyword.toLocaleLowerCase()),
-      );
-      return (
-        <Animated.View
-          style={[
-            tailwind.style(
-              'bg-white border-t border-gray-200 rounded-[13px] mx-4 px-2 w-full max-h-[250px]',
-              Platform.OS === 'ios' ? 'absolute bottom-full' : 'relative h-[150px]',
-            ),
-            styles.listShadow,
-          ]}>
-          <ScrollView keyboardShouldPersistTaps="always">
-            {filteredSuggestions.map(agent => {
-              const agentSuggestion: AgentSuggestion = {
-                ...agent,
-                id: String(agent.id),
-                name: agent.name || '',
-              };
-              return (
-                <MentionUser
-                  key={agent.id}
-                  agent={agent}
-                  lastItem={false}
-                  onPress={() => onSuggestionPress(agentSuggestion)}
-                />
-              );
-            })}
-          </ScrollView>
-        </Animated.View>
-      );
-    };
-  const renderMentionSuggestions = renderSuggestions(agents);
+  const renderMentionSuggestions = ({ keyword, onSuggestionPress }: MentionSuggestionsProps) =>
+    keyword == null || !isPrivateMessage || isMentionListDismissed ? null : (
+      <MentionSuggestions
+        keyword={keyword}
+        agents={agents}
+        teams={teams}
+        composer={composer}
+        onSuggestionPress={onSuggestionPress}
+        onDismiss={() => setIsMentionListDismissed(true)}
+      />
+    );
 
   return (
     <LayoutAnimationConfig skipEntering={true}>
@@ -281,8 +252,8 @@ export const MessageTextInput = ({
             {
               trigger: '@',
               renderSuggestions: renderMentionSuggestions,
-              textStyle: tailwind.style('text-amber-950 font-inter-medium-24'),
-              allowedSpacesCount: 0,
+              textStyle: tailwind.style('text-amber-900 font-inter-580-24'),
+              allowedSpacesCount: 1,
               isInsertSpaceAfterMention: true,
             },
           ]}
@@ -377,19 +348,3 @@ export const MessageTextInput = ({
     </LayoutAnimationConfig>
   );
 };
-
-const styles = StyleSheet.create({
-  listShadow:
-    Platform.select({
-      ios: {
-        shadowColor: '#00000040',
-        shadowOffset: { width: 0, height: 0.15 },
-        shadowRadius: 2,
-        shadowOpacity: 0.35,
-        elevation: 2,
-      },
-      android: {
-        elevation: 4,
-      },
-    }) || {}, // Add fallback empty object
-});

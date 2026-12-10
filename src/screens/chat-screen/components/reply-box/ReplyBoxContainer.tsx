@@ -62,6 +62,7 @@ import { conversationActions } from '@/store/conversation/conversationActions';
 import { AddCommandButton } from './buttons/AddCommandButton';
 import { SendMessageButton } from './buttons/SendMessageButton';
 import { MessageTextInput } from './MessageTextInput';
+import { toMentionMarkdown } from './utils/mentionMarkdown';
 import { QuoteReply } from './QuoteReply';
 import { ReplyWarning } from './ReplyWarning';
 import { CannedResponses } from './CannedResponses';
@@ -406,14 +407,7 @@ const BottomSheetContent = () => {
   };
 
   const getMessagePayload = (message: string, audioFile: AttachmentFile | null) => {
-    let updatedMessage = message;
-    if (isPrivate) {
-      const regex = /@\[([\w\s]+)\]\((\d+)\)/g;
-      updatedMessage = message.replace(
-        regex,
-        '[@$1](mention://user/$2/' + encodeURIComponent('$1') + ')',
-      );
-    }
+    const updatedMessage = isPrivate ? toMentionMarkdown(message) : message;
 
     let messagePayload = {
       conversationId,

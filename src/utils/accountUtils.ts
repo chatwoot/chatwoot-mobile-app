@@ -11,6 +11,7 @@ import { clearSelection } from '@/store/conversation/conversationSelectedSlice';
 import { setCurrentState } from '@/store/conversation/conversationHeaderSlice';
 import { resetFilters } from '@/store/conversation/conversationFilterSlice';
 import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentSlice';
+import { clearTeams } from '@/store/team/teamSlice';
 import { clearAllParticipants } from '@/store/conversation-participant/conversationParticipantSlice';
 import { resetCopilot } from '@/store/copilot/copilotSlice';
 import { resetSendMessageState } from '@/store/conversation/sendMessageSlice';
@@ -50,6 +51,7 @@ export const switchAccount = (dispatch: AppDispatch, accountId: number) => {
   dispatch(setCurrentState('none'));
   dispatch(resetFilters());
   dispatch(clearAssignableAgents());
+  dispatch(clearTeams());
   dispatch(clearAllParticipants());
   dispatch(resetCopilot());
   dispatch(resetSendMessageState());

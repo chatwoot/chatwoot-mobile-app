@@ -1,4 +1,4 @@
-import { getDisplayFileName } from '../fileUtils';
+import { formatFileSize, getDisplayFileName } from '../fileUtils';
 
 describe('getDisplayFileName', () => {
   it.each([
@@ -27,5 +27,13 @@ describe('getDisplayFileName', () => {
     ['ش%\tش.pdf', 'ش%  ش.pdf'],
   ])('expands tabs even when decoding fails: %s', (fileName, expected) => {
     expect(getDisplayFileName(fileName)).toBe(expected);
+  });
+});
+
+describe('formatFileSize', () => {
+  it('shows kilobytes below a megabyte and megabytes above', () => {
+    expect(formatFileSize(200)).toBe('1 KB');
+    expect(formatFileSize(240 * 1024)).toBe('240 KB');
+    expect(formatFileSize(1.8 * 1024 * 1024)).toBe('1.8 MB');
   });
 });

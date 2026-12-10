@@ -284,3 +284,26 @@ export interface TranslateMessagePayload {
 export interface TranslateMessageAPIResponse {
   content: string;
 }
+
+export interface CreateConversationMessage {
+  content: string;
+  cc_emails?: string;
+  bcc_emails?: string;
+  template_params?: TemplateSendParams;
+}
+
+export interface CreateConversationJSONPayload {
+  inbox_id: number;
+  contact_id: number;
+  source_id: string;
+  assignee_id: number;
+  message: CreateConversationMessage;
+  additional_attributes?: {
+    mail_subject: string;
+  };
+}
+
+export interface CreateConversationPayload {
+  body: CreateConversationJSONPayload | FormData;
+  contentType: string;
+}

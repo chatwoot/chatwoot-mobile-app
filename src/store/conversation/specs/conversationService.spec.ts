@@ -128,4 +128,25 @@ describe('ConversationService', () => {
     expect(apiService.post).toHaveBeenCalledWith('conversations/1/messages/12/retry');
     expect(result).toEqual({ id: 12 });
   });
+
+  it('creates a conversation with the given content type', async () => {
+    (apiService.post as jest.Mock).mockResolvedValueOnce({ data: conversation });
+    const body = {
+      inbox_id: 1,
+      contact_id: 2,
+      source_id: 'source',
+      assignee_id: 3,
+      message: { content: 'Hello' },
+    };
+
+    const result = await ConversationService.createConversation({
+      body,
+      contentType: 'application/json',
+    });
+
+    expect(apiService.post).toHaveBeenCalledWith('conversations', body, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(result).toEqual(transformConversation(conversation));
+  });
 });

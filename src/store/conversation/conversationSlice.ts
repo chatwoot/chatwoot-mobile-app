@@ -208,6 +208,9 @@ const conversationSlice = createSlice({
       .addCase(conversationActions.fetchConversations.rejected, (state, { error }) => {
         state.isLoadingConversations = false;
       })
+      .addCase(conversationActions.createConversation.fulfilled, (state, { payload }) => {
+        conversationAdapter.upsertOne(state, payload);
+      })
       .addCase(conversationActions.fetchConversation.pending, state => {
         state.error = null;
         state.isConversationFetching = true;

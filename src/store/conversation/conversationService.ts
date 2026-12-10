@@ -35,6 +35,7 @@ import type {
   UpdateCustomAttributesPayload,
   UpdateCustomAttributesResponse,
   CustomAttributesAPIResponse,
+  CreateConversationPayload,
 } from './conversationTypes';
 
 import {
@@ -45,6 +46,7 @@ import {
   transformConversationCustomAttributes,
 } from '@/utils/camelCaseKeys';
 import type { AxiosRequestConfig } from 'axios';
+import type { Conversation } from '@/types';
 
 export class ConversationService {
   static async getConversations(payload: ConversationPayload): Promise<ConversationListResponse> {
@@ -79,6 +81,16 @@ export class ConversationService {
     return {
       conversation: transformConversation(conversation),
     };
+  }
+
+  static async createConversation({
+    body,
+    contentType,
+  }: CreateConversationPayload): Promise<Conversation> {
+    const response = await apiService.post<Conversation>('conversations', body, {
+      headers: { 'Content-Type': contentType },
+    });
+    return transformConversation(response.data);
   }
 
   static async fetchPreviousMessages(payload: MessagesPayload): Promise<MessagesResponse> {

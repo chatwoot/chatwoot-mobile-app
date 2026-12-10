@@ -1,6 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Asset } from 'react-native-image-picker';
 import { Message } from '@/types';
+import type { TemplateFormState } from '@/types/MessageTemplate';
 import { RootState } from '@/store';
 
 export type EmailDraft = {
@@ -19,6 +20,25 @@ const emptyEmailDraft: EmailDraft = {
   bcc: '',
 };
 
+export type NewConversationDraftContact = {
+  id: number;
+  name: string | null;
+  email: string | null;
+  phoneNumber: string | null;
+  thumbnail: string | null;
+};
+
+export type NewConversationDraft = {
+  contact: NewConversationDraftContact | null;
+  inboxId: number | null;
+  subject: string;
+  ccEmails: string;
+  bccEmails: string;
+  message: string;
+  templateKey: string | null;
+  templateState: TemplateFormState | null;
+};
+
 export interface SendMessageState {
   emailDraft: EmailDraft;
   // Keyed by conversation id
@@ -26,6 +46,7 @@ export interface SendMessageState {
   isPrivateMessage: boolean;
   attachments: Asset[];
   quoteMessage: Message | null;
+  newConversationDraft: NewConversationDraft | null;
 }
 
 const initialState: SendMessageState = {
@@ -34,6 +55,7 @@ const initialState: SendMessageState = {
   isPrivateMessage: false,
   attachments: [],
   quoteMessage: null,
+  newConversationDraft: null,
 };
 
 const sendMessageSlice = createSlice({
@@ -96,6 +118,9 @@ const sendMessageSlice = createSlice({
         delete state.drafts[action.payload];
       }
     },
+    setNewConversationDraft: (state, action: PayloadAction<NewConversationDraft | null>) => {
+      state.newConversationDraft = action.payload;
+    },
     resetSendMessageState: () => initialState,
   },
 });
@@ -107,6 +132,8 @@ export const selectMessageContent = (state: RootState, conversationId: number) =
 export const selectIsPrivateMessage = (state: RootState) => state.sendMessage.isPrivateMessage;
 export const selectAttachments = (state: RootState) => state.sendMessage.attachments;
 export const selectQuoteMessage = (state: RootState) => state.sendMessage.quoteMessage;
+export const selectNewConversationDraft = (state: RootState) =>
+  state.sendMessage.newConversationDraft ?? null;
 
 export const {
   setEmailDraft,
@@ -119,6 +146,7 @@ export const {
   resetAttachments,
   setQuoteMessage,
   resetSentMessage,
+  setNewConversationDraft,
   resetSendMessageState,
 } = sendMessageSlice.actions;
 

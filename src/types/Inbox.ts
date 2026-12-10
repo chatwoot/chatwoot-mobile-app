@@ -8,6 +8,7 @@ export type Inbox = {
   name: string;
   channelType: Channel;
   phoneNumber: string;
+  email?: string;
   medium: string;
   additionalAttributes?: {
     agentReplyTimeWindowMessage?: string;

@@ -24,7 +24,7 @@ export const DefaultEmailHead = (props: EmailMetaProps) => {
               {i18n.t('CONVERSATION.EMAIL_HEAD.TO')}
             </Text>
             <TextInput
-              style={tailwind.style('flex-1 rounded-t-md pl-0 py-2 pr-2')}
+              style={tailwind.style('flex-1 rounded-t-md pl-0 py-2 pr-2 text-gray-950')}
               value={toEmails}
               onChangeText={onUpdateTo}
               placeholder="Emails separated by commas"
@@ -44,7 +44,7 @@ export const DefaultEmailHead = (props: EmailMetaProps) => {
           {i18n.t('CONVERSATION.EMAIL_HEAD.CC')}
         </Text>
         <TextInput
-          style={tailwind.style('flex-1 rounded-t-md pl-0 py-2 pr-2')}
+          style={tailwind.style('flex-1 rounded-t-md pl-0 py-2 pr-2 text-gray-950')}
           value={ccEmails}
           onChangeText={onUpdateCC}
           placeholder="Emails separated by commas"
@@ -68,7 +68,7 @@ export const DefaultEmailHead = (props: EmailMetaProps) => {
             {i18n.t('CONVERSATION.EMAIL_HEAD.BCC')}
           </Text>
           <TextInput
-            style={tailwind.style('flex-1 rounded-t-md pl-0 py-2 pr-2')}
+            style={tailwind.style('flex-1 rounded-t-md pl-0 py-2 pr-2 text-gray-950')}
             value={bccEmails}
             onChangeText={onUpdateBCC}
             placeholder="Emails separated by commas"

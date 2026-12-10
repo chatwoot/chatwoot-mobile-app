@@ -18,6 +18,8 @@ import { InteractionManager, StyleSheet, useWindowDimensions, View } from 'react
 import { ContainerWidthContext } from '@/context';
 import { useIsSplitLayout } from '@/utils';
 import {
+  ComposerLeaveGuard,
+  ComposerPane,
   DashboardColumnParams,
   EmailColumnParams,
   SecondaryColumn,
@@ -25,6 +27,7 @@ import {
 } from './SplitViewContext';
 import { ConversationPane } from './ConversationPane';
 import { EmptyPane } from './EmptyPane';
+import { NewConversationPane } from '@/screens/new-conversation/NewConversationPane';
 import { SecondaryPane } from './SecondaryPane';
 import { ContactPane } from './ContactPane';
 
@@ -53,6 +56,10 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
   const { right: safeRight } = useSafeAreaInsets();
   const listWidth = Math.max(320, Math.round(width * 0.4));
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
+  const [composer, setComposer] = useState<ComposerPane | null>(null);
+  const composerRef = useRef<ComposerPane | null>(null);
+  composerRef.current = composer;
+  const composerGuard = useRef<ComposerLeaveGuard | null>(null);
   const [secondary, setSecondary] = useState<SecondaryColumn | null>(null);
   const [listPaneContactId, setListPaneContactId] = useState<number | null>(null);
   const [isPreviewing, setPreviewing] = useState(false);
@@ -93,18 +100,28 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
     () => ({
       selectedConversationId,
       openConversation: (id: number) => {
-        generationSV.value += 1;
-        setPreviewing(false);
-        setSecondary(null);
-        setListPaneContactId(null);
-        setSelectedConversationId(id);
+        const open = () => {
+          generationSV.value += 1;
+          setPreviewing(false);
+          setSecondary(null);
+          setComposer(null);
+          setListPaneContactId(null);
+          setSelectedConversationId(id);
+        };
+        if (composerRef.current && composerGuard.current) composerGuard.current(open);
+        else open();
       },
       openConversationFromContact: (id: number, contactId: number) => {
-        generationSV.value += 1;
-        setPreviewing(false);
-        setSecondary(null);
-        setListPaneContactId(contactId);
-        setSelectedConversationId(id);
+        const open = () => {
+          generationSV.value += 1;
+          setPreviewing(false);
+          setSecondary(null);
+          setComposer(null);
+          setListPaneContactId(contactId);
+          setSelectedConversationId(id);
+        };
+        if (composerRef.current && composerGuard.current) composerGuard.current(open);
+        else open();
       },
       closeConversation: () => {
         generationSV.value += 1;
@@ -138,6 +155,19 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
         openColumn({ kind: 'dashboard', ...params }),
       openEmail: (params: EmailColumnParams) => openColumn({ kind: 'email', ...params }),
       // Clear the column after sliding out.
+      composer,
+      openComposer: (contactId?: number) => {
+        generationSV.value += 1;
+        setPreviewing(false);
+        setSecondary(null);
+        setListPaneContactId(null);
+        setSelectedConversationId(null);
+        setComposer({ contactId });
+      },
+      closeComposer: () => setComposer(null),
+      setComposerLeaveGuard: (guard: ComposerLeaveGuard | null) => {
+        composerGuard.current = guard;
+      },
       closeSecondary: () => {
         columnOpenStore.set(false);
         generationSV.value += 1;
@@ -150,6 +180,7 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
     [
       selectedConversationId,
       listPaneContactId,
+      composer,
       secondary,
       isSecondaryOpen,
       isActionsWarm,
@@ -166,15 +197,22 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
   const wasSplit = useRef(isSplit);
   useEffect(() => {
     if (wasSplit.current && !isSplit) {
-      if (selectedConversationId && listPaneContactId) {
+      if (composer) {
         listNavigation.dispatch(
-          StackActions.push('ContactDetails', {
-            conversationId: selectedConversationId,
-            contactId: listPaneContactId,
+          StackActions.push('NewConversation', {
+            contactId: composer.contactId,
+            fade: true,
           }),
         );
-      }
-      if (selectedConversationId) {
+      } else if (selectedConversationId) {
+        if (listPaneContactId) {
+          listNavigation.dispatch(
+            StackActions.push('ContactDetails', {
+              conversationId: selectedConversationId,
+              contactId: listPaneContactId,
+            }),
+          );
+        }
         listNavigation.dispatch(
           StackActions.push('ChatScreen', {
             conversationId: selectedConversationId,
@@ -186,17 +224,24 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
       setSecondary(null);
       setListPaneContactId(null);
       setSelectedConversationId(null);
+      setComposer(null);
     }
     wasSplit.current = isSplit;
-  }, [isSplit, selectedConversationId, listPaneContactId, listNavigation]);
+  }, [isSplit, selectedConversationId, listPaneContactId, composer, listNavigation]);
 
   const handoffSignal = useSplitHandoffSignal();
   const isFocused = useIsFocused();
   useEffect(() => {
     if (!isSplit || !isFocused) return;
     const handoff = takeSplitHandoff();
-    if (handoff) {
-      setSecondary(null);
+    if (!handoff) return;
+    setSecondary(null);
+    if (handoff.kind === 'composer') {
+      setListPaneContactId(null);
+      setSelectedConversationId(null);
+      setComposer({ contactId: handoff.contactId });
+    } else {
+      setComposer(null);
       setListPaneContactId(handoff.contactId ?? null);
       setSelectedConversationId(handoff.conversationId);
     }
@@ -210,6 +255,7 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
       setSecondary(null);
       setListPaneContactId(null);
       setSelectedConversationId(null);
+      setComposer(null);
     }
   }, [resetSignature]);
 
@@ -225,7 +271,9 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
   const columnStyle = useAnimatedStyle(() => ({
     opacity: offset.value < -COLUMN_HIDE_DISTANCE ? 1 : 0,
   }));
-  const restColor = tailwind.color(selectedConversationId ? 'bg-white' : 'bg-gray-50') as string;
+  const restColor = tailwind.color(
+    selectedConversationId || composer ? 'bg-white' : 'bg-gray-50',
+  ) as string;
   const lineColor = tailwind.color('bg-blackA-A3') as string;
   const dividerStyle = useAnimatedStyle(
     () => ({ backgroundColor: offset.value < -COLUMN_HIDE_DISTANCE ? lineColor : restColor }),
@@ -307,7 +355,9 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
                   <Animated.View
                     // Animating width drops frames.
                     style={[
-                      tailwind.style(selectedConversationId ? 'bg-white' : 'bg-gray-50'),
+                      tailwind.style(
+                        selectedConversationId || composer ? 'bg-white' : 'bg-gray-50',
+                      ),
                       { width: detailWidth ?? 0 },
                     ]}>
                     {/* Avoid first layout at window width. */}
@@ -317,7 +367,9 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
                           <ConversationPane conversationId={selectedConversationId} />
                         </View>
                       </GestureDetector>
-                    ) : selectedConversationId ? null : (
+                    ) : selectedConversationId ? null : composer && detailWidth ? (
+                      <NewConversationPane contactId={composer.contactId} />
+                    ) : composer ? null : (
                       <EmptyPane icon={emptyIcon} message={emptyMessage} />
                     )}
                   </Animated.View>
@@ -327,7 +379,9 @@ export const SplitView = ({ children, resetKey, emptyIcon, emptyMessage }: Split
                   <View
                     style={[
                       { width: contactWidth },
-                      tailwind.style(selectedConversationId ? 'bg-white' : 'bg-gray-50'),
+                      tailwind.style(
+                        selectedConversationId || composer ? 'bg-white' : 'bg-gray-50',
+                      ),
                     ]}>
                     {/* Prebuilt so swipes open instantly. */}
                     {selectedConversationId && (secondary || isActionsWarm) ? (

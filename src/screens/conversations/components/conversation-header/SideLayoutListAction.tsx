@@ -9,7 +9,7 @@ export const SideLayoutListAction = ({
   filtersAppliedCount,
   onLeftIconPress,
   onClearFilter,
-}: Omit<ConversationHeaderPresenterProps, 'onRightIconPress'>) => {
+}: Omit<ConversationHeaderPresenterProps, 'onRightIconPress' | 'onComposePress'>) => {
   const tailwind = useTailwind();
   if (currentState === 'Select') {
     return (

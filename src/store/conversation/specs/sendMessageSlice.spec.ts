@@ -5,6 +5,9 @@ import sendMessageReducer, {
   resetSentMessage,
   resetSendMessageState,
   selectMessageContent,
+  selectNewConversationDraft,
+  setNewConversationDraft,
+  NewConversationDraft,
   SendMessageState,
 } from '../sendMessageSlice';
 import { Asset } from 'react-native-image-picker';
@@ -24,6 +27,7 @@ describe('sendMessage reducer', () => {
       isPrivateMessage: false,
       attachments: [],
       quoteMessage: null,
+      newConversationDraft: null,
     });
   });
 
@@ -133,5 +137,46 @@ describe('selectMessageContent', () => {
 
   it('returns an empty string when the persisted state predates drafts', () => {
     expect(selectMessageContent(buildRootState({}), 1)).toBe('');
+  });
+
+  describe('newConversationDraft', () => {
+    const draft: NewConversationDraft = {
+      contact: { id: 4, name: 'Ana', email: 'ana@cw.test', phoneNumber: null, thumbnail: null },
+      inboxId: 7,
+      subject: 'Order',
+      ccEmails: '',
+      bccEmails: '',
+      message: 'Hello',
+      templateKey: null,
+      templateState: null,
+    };
+
+    it('saves a draft without touching reply drafts', () => {
+      let state = sendMessageReducer(
+        undefined,
+        setMessageContent({ conversationId: 1, content: 'Reply' }),
+      );
+      state = sendMessageReducer(state, setNewConversationDraft(draft));
+
+      expect(state.newConversationDraft).toEqual(draft);
+      expect(state.drafts).toEqual({ 1: 'Reply' });
+    });
+
+    it('clears the draft', () => {
+      const state = sendMessageReducer(
+        sendMessageReducer(undefined, setNewConversationDraft(draft)),
+        setNewConversationDraft(null),
+      );
+      expect(state.newConversationDraft).toBeNull();
+    });
+
+    it('is removed when switching accounts', () => {
+      const state = sendMessageReducer(undefined, setNewConversationDraft(draft));
+      expect(sendMessageReducer(state, resetSendMessageState()).newConversationDraft).toBeNull();
+    });
+
+    it('reads as none when the persisted state predates it', () => {
+      expect(selectNewConversationDraft(buildRootState({}))).toBeNull();
+    });
   });
 });

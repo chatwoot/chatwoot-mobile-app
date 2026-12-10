@@ -14,4 +14,8 @@ declare global {
     type IntrinsicElements = React.JSX.IntrinsicElements;
     type LibraryManagedAttributes<C, P> = React.JSX.LibraryManagedAttributes<C, P>;
   }
+
+  interface FormData {
+    append(name: string, value: { uri: string; name: string; type: string }): void;
+  }
 }

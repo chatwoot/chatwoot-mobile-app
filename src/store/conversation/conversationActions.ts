@@ -28,12 +28,13 @@ import type {
   TranslateMessagePayload,
   TranslateMessageAPIResponse,
   PendingMessage,
+  CreateConversationPayload,
   UpdateCustomAttributesPayload,
   UpdateCustomAttributesResponse,
 } from './conversationTypes';
 import { AxiosError } from 'axios';
 import { MESSAGE_STATUS } from '@/constants';
-import type { Message } from '@/types';
+import type { Conversation, Message } from '@/types';
 import {
   buildCreatePayload,
   createPendingMessage,
@@ -67,6 +68,20 @@ export const conversationActions = {
     async (conversationId, { rejectWithValue }) => {
       try {
         return await ConversationService.fetchConversation(conversationId);
+      } catch (error) {
+        const { response } = error as AxiosError<ApiErrorResponse>;
+        if (!response) {
+          throw error;
+        }
+        return rejectWithValue(response.data);
+      }
+    },
+  ),
+  createConversation: createAsyncThunk<Conversation, CreateConversationPayload>(
+    'conversations/createConversation',
+    async (payload, { rejectWithValue }) => {
+      try {
+        return await ConversationService.createConversation(payload);
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {

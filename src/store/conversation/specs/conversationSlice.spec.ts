@@ -215,6 +215,18 @@ describe('conversation reducer', () => {
     expect(state.entities[conversation.id]?.localStatusPreviousStatus).toBeUndefined();
   });
 
+  it('stores a newly created conversation', () => {
+    const state = conversationReducer(
+      undefined,
+      conversationActions.createConversation.fulfilled(conversation, 'request-id', {
+        body: new FormData(),
+        contentType: 'multipart/form-data',
+      }),
+    );
+
+    expect(state.entities[conversation.id]).toEqual(conversation);
+  });
+
   it('ignores outdated conversations from list fetches', () => {
     const initialConversation = {
       ...conversation,

@@ -1,16 +1,8 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useSplitView } from '@/navigation/split/SplitViewContext';
 import React, { useMemo } from 'react';
-import { Alert, Linking, Platform, Pressable, Text } from 'react-native';
-import {
-  pick,
-  types as documentPickerTypes,
-  errorCodes as documentPickerErrorCodes,
-  isErrorWithCode,
-  type DocumentPickerResponse,
-} from '@react-native-documents/picker';
-import { Asset, launchCamera, launchImageLibrary } from 'react-native-image-picker';
-import { PERMISSIONS, request, RESULTS } from 'react-native-permissions';
+import { Platform, Pressable, Text } from 'react-native';
+import { Asset } from 'react-native-image-picker';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppDispatch, useAppSelector } from '@/hooks';
@@ -26,137 +18,31 @@ import {
 } from '@/svg-icons';
 import { isAWhatsAppChannel, useHaptic, useScaleAnimation } from '@/utils';
 import { Icon } from '@/components-next/common';
-import { MAXIMUM_FILE_UPLOAD_SIZE } from '@/constants';
 import i18n from '@/i18n';
 import { showToast } from '@/utils/toastUtils';
-import { findFileSize } from '@/utils/fileUtils';
+import {
+  captureCameraAssets,
+  isWithinUploadLimit,
+  pickDocumentAssets,
+  pickLibraryAssets,
+} from '@/utils/attachmentPickerUtils';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 
+const attachFirst = (dispatch: AppDispatch, assets: Asset[]) => {
+  if (assets[0]) validateFileAndSetAttachments(dispatch, assets[0]);
+};
+
 export const handleOpenPhotosLibrary = async (dispatch: AppDispatch) => {
-  const pickedAssets = await launchImageLibrary({
-    quality: 1,
-    selectionLimit: 4,
-    mediaType: 'mixed',
-    presentationStyle: 'formSheet',
-  });
-  if (pickedAssets.didCancel) {
-  } else if (pickedAssets.errorCode) {
-    Alert.alert(
-      'Permission Denied',
-      pickedAssets.errorMessage ||
-        'The permission to access the photo library has been denied and cannot be requested again. Please enable it in your device settings if you wish to access photos from your library.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Open Settings',
-          onPress: () => {
-            // Open app settings
-            Linking.openSettings();
-          },
-        },
-      ],
-      { cancelable: false },
-    );
-  } else {
-    if (pickedAssets.assets && pickedAssets.assets?.length > 0) {
-      validateFileAndSetAttachments(dispatch, pickedAssets.assets[0]);
-    }
-  }
+  attachFirst(dispatch, await pickLibraryAssets());
 };
 
 export const handleLaunchCamera = async (dispatch: AppDispatch) => {
-  request(Platform.OS === 'ios' ? PERMISSIONS.IOS.CAMERA : PERMISSIONS.ANDROID.CAMERA).then(
-    async result => {
-      if (RESULTS.BLOCKED === result) {
-        Alert.alert(
-          'Permission Denied',
-          'The permission to access the camera has been denied and cannot be requested again. Please enable it in your device settings if you wish to use the camera feature.',
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Open Settings',
-              onPress: () => {
-                // Open app settings
-                Linking.openSettings();
-              },
-            },
-          ],
-          { cancelable: false },
-        );
-      }
-      if (RESULTS.GRANTED === result) {
-        const imageResult = await launchCamera({
-          presentationStyle: 'formSheet',
-          mediaType: 'mixed',
-        });
-        if (imageResult.didCancel) {
-        } else if (imageResult.errorCode) {
-        } else {
-          if (imageResult.assets && imageResult.assets?.length > 0) {
-            validateFileAndSetAttachments(dispatch, imageResult.assets[0]);
-          }
-        }
-      }
-    },
-  );
-};
-
-/**
- * Doing this so that the our Store Object Attachments is of single type - Asset from Image Picker Library
- * The function `mapObject` takes an object of type `DocumentPickerResponse` and returns an array of
- * `Asset` objects with properties `fileName`, `fileSize`, `type`, and `uri`.
- * @param {DocumentPickerResponse} originalObject - The originalObject parameter is of type
- * DocumentPickerResponse.
- * @returns The function `mapObject` is returning an array of `Asset` objects.
- */
-const mapObject = (originalObject: DocumentPickerResponse): Asset[] => {
-  return [
-    {
-      fileName: originalObject.name || '',
-      fileSize: originalObject.size || 0,
-      type: originalObject.type || '',
-      uri: originalObject.uri || '',
-    },
-  ];
+  attachFirst(dispatch, await captureCameraAssets());
 };
 
 export const handleAttachFile = async (dispatch: AppDispatch) => {
-  try {
-    const result = await pick({
-      type: [
-        documentPickerTypes.allFiles,
-        documentPickerTypes.images,
-        documentPickerTypes.plainText,
-        documentPickerTypes.audio,
-        documentPickerTypes.pdf,
-        documentPickerTypes.zip,
-        documentPickerTypes.csv,
-        documentPickerTypes.doc,
-        documentPickerTypes.docx,
-        documentPickerTypes.ppt,
-        documentPickerTypes.pptx,
-        documentPickerTypes.xls,
-        documentPickerTypes.xlsx,
-      ],
-      presentationStyle: 'formSheet',
-    });
-    // TODO: Support multiple files
-    const file = mapObject(result[0])[0];
-    validateFileAndSetAttachments(dispatch, file);
-  } catch (err) {
-    if (isErrorWithCode(err) && err.code === documentPickerErrorCodes.OPERATION_CANCELED) {
-      // User cancelled the picker
-    } else {
-      throw err;
-    }
-  }
+  attachFirst(dispatch, await pickDocumentAssets());
 };
 
 const ADD_MENU_OPTIONS = [
@@ -194,8 +80,7 @@ const TEMPLATES_MENU_OPTION = {
 };
 
 export const validateFileAndSetAttachments = async (dispatch: AppDispatch, attachment: Asset) => {
-  const { fileSize } = attachment;
-  if (fileSize !== undefined && findFileSize(fileSize) <= MAXIMUM_FILE_UPLOAD_SIZE) {
+  if (isWithinUploadLimit(attachment)) {
     dispatch(updateAttachments([attachment]));
   } else {
     showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });

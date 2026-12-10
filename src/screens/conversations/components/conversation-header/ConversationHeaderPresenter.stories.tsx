@@ -13,6 +13,7 @@ const meta: Meta<typeof ConversationHeaderPresenter> = {
     onLeftIconPress: () => {},
     onRightIconPress: () => {},
     onClearFilter: () => {},
+    onComposePress: () => {},
   },
   argTypes: {
     currentState: {
@@ -66,6 +67,7 @@ export const AllVariants: Story = {
           onLeftIconPress={() => {}}
           onRightIconPress={() => {}}
           onClearFilter={() => {}}
+          onComposePress={() => {}}
         />
       </HeaderContainer>
       <Title title="Selected All" />
@@ -77,6 +79,7 @@ export const AllVariants: Story = {
           onLeftIconPress={() => {}}
           onRightIconPress={() => {}}
           onClearFilter={() => {}}
+          onComposePress={() => {}}
         />
       </HeaderContainer>
 
@@ -89,6 +92,7 @@ export const AllVariants: Story = {
           onLeftIconPress={() => {}}
           onRightIconPress={() => {}}
           onClearFilter={() => {}}
+          onComposePress={() => {}}
         />
       </HeaderContainer>
 
@@ -101,6 +105,7 @@ export const AllVariants: Story = {
           onLeftIconPress={() => {}}
           onRightIconPress={() => {}}
           onClearFilter={() => {}}
+          onComposePress={() => {}}
         />
       </HeaderContainer>
 
@@ -113,6 +118,7 @@ export const AllVariants: Story = {
           onLeftIconPress={() => {}}
           onRightIconPress={() => {}}
           onClearFilter={() => {}}
+          onComposePress={() => {}}
         />
       </HeaderContainer>
 
@@ -125,6 +131,7 @@ export const AllVariants: Story = {
           onLeftIconPress={() => {}}
           onRightIconPress={() => {}}
           onClearFilter={() => {}}
+          onComposePress={() => {}}
         />
       </HeaderContainer>
     </ScrollView>

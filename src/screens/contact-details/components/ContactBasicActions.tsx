@@ -4,13 +4,16 @@ import Animated from 'react-native-reanimated';
 
 import { Icon, IconButton } from '@/components-next';
 
-import { MailIcon, PhoneIcon } from '@/svg-icons';
+import { ChatIcon, MailIcon, PhoneIcon } from '@/svg-icons';
 import { useTailwind } from '@/theme/useTailwind';
 import { IOS_DESIGN, useHaptic, useScaleAnimation } from '@/utils';
 import i18n from '@/i18n';
 import { openNumber, openEmail } from '@/utils/urlUtils';
-import { useIsInContactPane } from '@/navigation/split/SplitViewContext';
+import { useIsInContactPane, useSplitView } from '@/navigation/split/SplitViewContext';
 import { useAppDispatch, useAppSelector } from '@/hooks';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 import type { SheetRef } from '@/components-next/common/sheet/Sheet';
 import { selectAllInboxes } from '@/store/inbox/inboxSelectors';
 import {
@@ -25,20 +28,22 @@ import { buildContactCallOptions, type ContactCallOption } from '../utils/contac
 import { ContactCallSheet } from './ContactCallSheet';
 
 type ContactOption = {
-  contactType: 'call' | 'email';
-  icon: React.ReactNode;
+  key: 'message' | 'email' | 'call';
+  label: string;
+  icon: React.ReactElement;
+  onPress: () => void;
+  disabled?: boolean;
 };
 
 type ContactOptionProps = {
   option: ContactOption;
-  handleOptionPress?: () => void;
-  disabled?: boolean;
 };
 
 const ContactOptionComponent = (props: ContactOptionProps) => {
   const tailwind = useTailwind();
   const isInContactPane = useIsInContactPane() || IOS_DESIGN;
-  const { option, handleOptionPress, disabled = false } = props;
+  const { option } = props;
+  const { onPress: handleOptionPress, disabled = false } = option;
 
   const { handlers, animatedStyle } = useScaleAnimation();
   const hapticSelection = useHaptic();
@@ -60,6 +65,7 @@ const ContactOptionComponent = (props: ContactOptionProps) => {
           ),
         ]}
         disabled={disabled}
+        accessibilityRole="button"
         accessibilityState={{ disabled }}
         onPress={handleOnPress}
         {...handlers}>
@@ -69,7 +75,7 @@ const ContactOptionComponent = (props: ContactOptionProps) => {
           style={tailwind.style(
             'text-cxs font-inter-medium-24 leading-[15px] tracking-[0.32px] text-center text-blue-800 pt-2',
           )}>
-          {option.contactType}
+          {option.label}
         </Animated.Text>
       </Pressable>
     </Animated.View>
@@ -90,6 +96,8 @@ export const ContactBasicActions = (props: ContactBasicActionsProps) => {
   const isInContactPane = useIsInContactPane() || IOS_DESIGN;
   const { phoneNumber, email, contactId, conversation, caller, style } = props;
   const dispatch = useAppDispatch();
+  const navigation = useNavigation<NativeStackNavigationProp<TabBarExcludedScreenParamList>>();
+  const splitView = useSplitView();
   const inboxes = useAppSelector(selectAllInboxes);
   const callSheetRef = useRef<SheetRef>(null);
   const selectedOptionRef = useRef<ContactCallOption | null>(null);
@@ -160,45 +168,59 @@ export const ContactBasicActions = (props: ContactBasicActionsProps) => {
     openEmail({ email });
   };
 
+  const onMessagePress = () => {
+    if (!contactId) return;
+    if (splitView) {
+      splitView.openComposer(contactId);
+      return;
+    }
+    navigation.navigate('NewConversation', { contactId });
+  };
+
+  const iconColor = tailwind.color('bg-blue-800');
   const canCall = callOptions.length > 0;
-  if (!email && !canCall) {
+  const options: ContactOption[] = [];
+  if (contactId && (email || phoneNumber)) {
+    options.push({
+      key: 'message',
+      label: i18n.t('CONTACT_DETAILS.MESSAGE'),
+      icon: <ChatIcon strokeWidth={2} stroke={iconColor} />,
+      onPress: onMessagePress,
+    });
+  }
+  if (email) {
+    options.push({
+      key: 'email',
+      label: i18n.t('CONTACT_DETAILS.EMAIL'),
+      icon: <MailIcon strokeWidth={2} stroke={iconColor} />,
+      onPress: onEmailPress,
+    });
+  }
+  if (canCall) {
+    options.push({
+      key: 'call',
+      label: i18n.t('CONTACT_DETAILS.CALL'),
+      icon: <PhoneIcon strokeWidth={2} stroke={iconColor} />,
+      onPress: onCallPress,
+      disabled: isCallDisabled,
+    });
+  }
+
+  if (options.length === 0) {
     return null;
   }
 
-  if (email && canCall) {
-    return (
-      <Animated.View style={[tailwind.style('flex flex-row justify-between gap-1'), style]}>
-        <ContactOptionComponent
-          key="email"
-          option={{
-            contactType: i18n.t('CONTACT_DETAILS.EMAIL'),
-            icon: <MailIcon strokeWidth={2} stroke={tailwind.color('bg-blue-800')} />,
-          }}
-          handleOptionPress={onEmailPress}
-        />
-        <ContactOptionComponent
-          key="call"
-          option={{
-            contactType: i18n.t('CONTACT_DETAILS.CALL'),
-            icon: <PhoneIcon strokeWidth={2} stroke={tailwind.color('bg-blue-800')} />,
-          }}
-          handleOptionPress={onCallPress}
-          disabled={isCallDisabled}
-        />
-        {callSheet}
-      </Animated.View>
-    );
-  }
-
-  if (canCall) {
+  if (options.length === 1) {
+    const [option] = options;
     return (
       <Animated.View style={style}>
         <IconButton
-          text={i18n.t('CONTACT_DETAILS.CALL')}
+          text={option.label}
           variant="secondary"
           secondaryBackground={isInContactPane ? 'bg-white' : undefined}
-          handlePress={onCallPress}
-          disabled={isCallDisabled}
+          handlePress={option.onPress}
+          disabled={option.disabled}
+          icon={option.key === 'call' ? undefined : option.icon}
         />
         {callSheet}
       </Animated.View>
@@ -206,14 +228,11 @@ export const ContactBasicActions = (props: ContactBasicActionsProps) => {
   }
 
   return (
-    <Animated.View style={style}>
-      <IconButton
-        text={i18n.t('CONTACT_DETAILS.EMAIL')}
-        variant="secondary"
-        secondaryBackground={isInContactPane ? 'bg-white' : undefined}
-        handlePress={onEmailPress}
-        icon={<MailIcon strokeWidth={2} stroke={tailwind.color('bg-blue-800')} />}
-      />
+    <Animated.View style={[tailwind.style('flex flex-row justify-between gap-1'), style]}>
+      {options.map(option => (
+        <ContactOptionComponent key={option.key} option={option} />
+      ))}
+      {callSheet}
     </Animated.View>
   );
 };

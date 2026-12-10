@@ -4,6 +4,7 @@ import { ActivityIndicator, AppState, RefreshControl, StatusBar } from 'react-na
 import Animated, { LinearTransition, SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SplitView } from '@/navigation/split/SplitView';
+import { ComposingListRow } from '@/screens/new-conversation/components/ComposingListRow';
 import { SplitEmptyState } from '@/navigation/split/SplitEmptyState';
 import {
   HeaderSpacer,
@@ -291,7 +292,10 @@ const ConversationList = ({
         onScroll={onScroll}
         scrollEventThrottle={16}
         ListHeaderComponent={
-          overlayHeaderHeight ? <HeaderSpacer height={overlayHeaderHeight} /> : null
+          <>
+            {overlayHeaderHeight ? <HeaderSpacer height={overlayHeaderHeight} /> : null}
+            <ComposingListRow />
+          </>
         }
         scrollIndicatorInsets={overlayHeaderHeight ? { top: overlayHeaderHeight } : undefined}
         showsVerticalScrollIndicator={false}

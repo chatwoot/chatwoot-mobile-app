@@ -29,6 +29,7 @@ import { ConversationHeaderPresenter } from './ConversationHeaderPresenter';
 
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import { StackActions, useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSplitView } from '@/navigation/split/SplitViewContext';
 
 const getFiltersAppliedCount = (defaultState: FilterState, updatedState: FilterState): number => {
   let count = 0;
@@ -50,6 +51,7 @@ export const ConversationHeader = () => {
   const dispatch = useAppDispatch();
   const userId = useAppSelector(selectUserId);
   const navigation = useNavigation();
+  const splitView = useSplitView();
 
   const { openedRowIndex } = useConversationListStateContext();
 
@@ -136,6 +138,14 @@ export const ConversationHeader = () => {
     [filters],
   );
 
+  const handleComposePress = () => {
+    if (splitView) {
+      splitView.openComposer();
+      return;
+    }
+    navigation.dispatch(StackActions.push('NewConversation'));
+  };
+
   const handleClearFilter = () => {
     hapticSuccess?.();
     dispatch(resetFilters());
@@ -157,6 +167,7 @@ export const ConversationHeader = () => {
         onLeftIconPress={handleLeftIconPress}
         onRightIconPress={handleRightIconPress}
         onClearFilter={handleClearFilter}
+        onComposePress={handleComposePress}
       />
       {currentState === 'Filter' ? <ConversationFilterBar /> : null}
     </Animated.View>

@@ -19,7 +19,15 @@ export type SplitViewContextValue = {
   openDashboard: (params: DashboardColumnParams) => void;
   openEmail: (params: EmailColumnParams) => void;
   closeSecondary: () => void;
+  composer: ComposerPane | null;
+  openComposer: (contactId?: number) => void;
+  closeComposer: () => void;
+  setComposerLeaveGuard: (guard: ComposerLeaveGuard | null) => void;
 };
+
+export type ComposerPane = { contactId?: number };
+
+export type ComposerLeaveGuard = (proceed: () => void) => void;
 
 export type DashboardColumnParams = {
   url: string;

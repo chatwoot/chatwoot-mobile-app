@@ -16,7 +16,14 @@ import {
   SideToolbarButton,
 } from '@/components-next/side-toolbar';
 import { useSideToolbar } from '@/context';
-import { CheckedIcon, CloseIcon, FilterIcon, UncheckedIcon, SearchIcon } from '@/svg-icons';
+import {
+  CheckedIcon,
+  CloseIcon,
+  ComposeIcon,
+  FilterIcon,
+  UncheckedIcon,
+  SearchIcon,
+} from '@/svg-icons';
 import i18n from '@/i18n';
 import { IOS_DESIGN, useIsSplitLayout, useScaleAnimation } from '@/utils';
 import { useHeaderAnimation } from '@/hooks/useHeaderAnimation';
@@ -32,6 +39,7 @@ export type ConversationHeaderPresenterProps = {
   onLeftIconPress: () => void;
   onRightIconPress: () => void;
   onClearFilter: () => void;
+  onComposePress: () => void;
   selectedCount?: number;
 };
 
@@ -39,6 +47,7 @@ type RightSectionProps = {
   currentState: HeaderState;
   filtersAppliedCount: number;
   onRightIconPress: () => void;
+  onComposePress: () => void;
 };
 
 type LeftSlotProps = {
@@ -162,12 +171,25 @@ const RightSection = ({
   currentState,
   filtersAppliedCount,
   onRightIconPress,
+  onComposePress,
 }: RightSectionProps) => {
   const tailwind = useTailwind();
   const { entering, exiting } = useHeaderAnimation();
+  const isModal = currentState === 'Filter' || currentState === 'Select';
 
   return (
-    <Animated.View style={tailwind.style('flex-1 items-end')}>
+    <Animated.View style={tailwind.style('flex-1 flex-row items-center justify-end gap-5')}>
+      {isModal ? null : (
+        <Animated.View exiting={exiting} entering={entering}>
+          <Pressable
+            onPress={onComposePress}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t('NEW_CONVERSATION.OPEN')}>
+            <Icon size={24} icon={<ComposeIcon stroke={tailwind.color('text-gray-800')} />} />
+          </Pressable>
+        </Animated.View>
+      )}
       <Pressable onPress={onRightIconPress} hitSlop={16}>
         {currentState === 'Filter' || currentState === 'Select' ? (
           <Animated.View exiting={exiting} entering={entering}>
@@ -197,6 +219,7 @@ export const ConversationHeaderPresenter = ({
   onLeftIconPress,
   onRightIconPress,
   onClearFilter,
+  onComposePress,
   selectedCount = 0,
 }: ConversationHeaderPresenterProps) => {
   const tailwind = useTailwind();
@@ -226,9 +249,14 @@ export const ConversationHeaderPresenter = ({
               accessibilityLabel={i18n.t('CONVERSATION.HEADER.FILTER')}
             />
           </ConversationFilterMenu>
+          <SideToolbarButton
+            icon={<ComposeIcon stroke={tailwind.color('text-gray-950')} />}
+            onPress={onComposePress}
+            accessibilityLabel={i18n.t('NEW_CONVERSATION.OPEN')}
+          />
         </>
       ),
-    [isModal, filtersAppliedCount, onLeftIconPress, onRightIconPress, tailwind],
+    [isModal, filtersAppliedCount, onLeftIconPress, onRightIconPress, onComposePress, tailwind],
   );
   const isSideLayout = useSideToolbar(actionItems, !isSplit);
 
@@ -282,7 +310,7 @@ export const ConversationHeaderPresenter = ({
           )}
         </Animated.View>
         <HeaderTitle />
-        <Animated.View style={tailwind.style('w-24 flex-row items-center justify-end')}>
+        <Animated.View style={tailwind.style('w-24 flex-row items-center justify-end gap-2')}>
           {isModal ? (
             <GlassCircleButton
               icon={<CloseIcon stroke={tailwind.color('text-gray-950')} />}
@@ -290,13 +318,20 @@ export const ConversationHeaderPresenter = ({
               accessibilityLabel={i18n.t('CONVERSATION.HEADER.CLOSE')}
             />
           ) : (
-            <ConversationFilterMenu>
+            <>
+              <ConversationFilterMenu>
+                <GlassCircleButton
+                  icon={<FilterIcon stroke={tailwind.color('text-gray-950')} />}
+                  showBadge={filtersAppliedCount > 0}
+                  accessibilityLabel={i18n.t('CONVERSATION.HEADER.FILTER')}
+                />
+              </ConversationFilterMenu>
               <GlassCircleButton
-                icon={<FilterIcon stroke={tailwind.color('text-gray-950')} />}
-                showBadge={filtersAppliedCount > 0}
-                accessibilityLabel={i18n.t('CONVERSATION.HEADER.FILTER')}
+                icon={<ComposeIcon stroke={tailwind.color('text-gray-950')} />}
+                onPress={onComposePress}
+                accessibilityLabel={i18n.t('NEW_CONVERSATION.OPEN')}
               />
-            </ConversationFilterMenu>
+            </>
           )}
         </Animated.View>
       </Animated.View>
@@ -343,6 +378,7 @@ export const ConversationHeaderPresenter = ({
         currentState={currentState}
         filtersAppliedCount={filtersAppliedCount}
         onRightIconPress={onRightIconPress}
+        onComposePress={onComposePress}
       />
     </Animated.View>
   );

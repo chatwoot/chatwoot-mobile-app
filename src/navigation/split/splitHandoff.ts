@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react';
 
-type SplitHandoff = { conversationId: number; contactId?: number };
+export type SplitHandoff =
+  | { kind: 'conversation'; conversationId: number; contactId?: number }
+  | { kind: 'composer'; contactId?: number };
 
-let pendingHandoff: SplitHandoff | null = null;
+let pending: SplitHandoff | null = null;
 const listeners = new Set<() => void>();
 
-export const handOffToSplitView = (conversationId: number, contactId?: number) => {
-  pendingHandoff = { conversationId, contactId };
+const handOff = (next: SplitHandoff) => {
+  pending = next;
   listeners.forEach(listener => listener());
+};
+
+export const handOffToSplitView = (conversationId: number, contactId?: number) => {
+  handOff({ kind: 'conversation', conversationId, contactId });
+};
+
+export const handOffComposerToSplitView = (contactId?: number) => {
+  handOff({ kind: 'composer', contactId });
 };
 
 const SPLIT_VIEW_STACK = ['ChatScreen', 'ContactDetails'];
@@ -25,9 +35,9 @@ export const getUnfoldHandoff = (routes: { name: string }[], contactId?: number)
 };
 
 export const takeSplitHandoff = () => {
-  const handoff = pendingHandoff;
-  pendingHandoff = null;
-  return handoff;
+  const next = pending;
+  pending = null;
+  return next;
 };
 
 export const useSplitHandoffSignal = () => {

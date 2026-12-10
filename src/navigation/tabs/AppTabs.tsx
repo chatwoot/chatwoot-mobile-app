@@ -16,6 +16,8 @@ import ContactDetailsScreen from '@/screens/contact-details/ContactDetailsScreen
 import DashboardScreen from '@/screens/dashboard/DashboardScreen';
 import EmailMessageScreen from '@/screens/email-message/EmailMessageScreen';
 import SearchScreen from '@/screens/search/SearchScreen';
+import NewConversationScreen from '@/screens/new-conversation/NewConversationScreen';
+import { NewConversationSessionProvider } from '@/screens/new-conversation/NewConversationSession';
 import ResolveAttributesScreen from '@/screens/resolve-attributes/ResolveAttributesScreen';
 import type { ResolveAttributesParams } from '@/screens/resolve-attributes/useRequiredAttributes';
 
@@ -53,6 +55,7 @@ export type TabBarExcludedScreenParamList = {
   ConversationActions: undefined;
   Dashboard: { url: string };
   EmailMessage: { conversationId: number; messageId: number };
+  NewConversation: { contactId?: number; fade?: boolean } | undefined;
   Login: undefined;
   SearchScreen: undefined;
   ImageScreen: undefined;
@@ -71,63 +74,73 @@ export const AppTabs = () => {
 
   if (isLoggedIn) {
     return (
-      <View style={{ flex: 1 }}>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="Tab" component={Tabs} />
-          <Stack.Screen
-            options={({ route }) => ({
-              animation: route.params?.instant ? 'none' : 'slide_from_right',
-            })}
-            name="ChatScreen"
-            component={ChatScreen}
-          />
-          <Stack.Screen
-            options={sidePageOptions}
-            name="ContactDetails"
-            component={ContactDetailsScreen}
-          />
-          <Stack.Screen options={sidePageOptions} name="Dashboard" component={DashboardScreen} />
-          <Stack.Screen
-            options={sidePageOptions}
-            name="EmailMessage"
-            component={EmailMessageScreen}
-          />
-          <Stack.Screen
-            options={{ animation: 'slide_from_right' }}
-            name="ComposeScreen"
-            component={ComposeScreen}
-          />
-          <Stack.Screen
-            options={{ animation: 'slide_from_right' }}
-            name="MacrosScreen"
-            component={MacrosScreen}
-          />
-          <Stack.Screen
-            options={{ animation: 'slide_from_right' }}
-            name="ConversationActionsScreen"
-            component={ConversationActionsScreen}
-          />
-          <Stack.Screen
-            options={{ presentation: 'modal' }}
-            name="BulkPicker"
-            component={BulkPickerScreen}
-          />
-          <Stack.Screen
-            options={{ presentation: 'modal' }}
-            name="ResolveAttributes"
-            component={ResolveAttributesScreen}
-          />
-          <Stack.Screen
-            options={{ headerShown: false, animation: 'slide_from_right' }}
-            name="SearchScreen"
-            component={SearchScreen}
-          />
-        </Stack.Navigator>
-        <SideColumnDivider />
-        <LayoutChangeCover />
-        <InAppCallScreen />
-        <GlassToastHost />
-      </View>
+      <NewConversationSessionProvider>
+        <View style={{ flex: 1 }}>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="Tab" component={Tabs} />
+            <Stack.Screen
+              options={({ route }) => ({
+                animation: route.params?.instant ? 'none' : 'slide_from_right',
+              })}
+              name="ChatScreen"
+              component={ChatScreen}
+            />
+            <Stack.Screen
+              options={sidePageOptions}
+              name="ContactDetails"
+              component={ContactDetailsScreen}
+            />
+            <Stack.Screen options={sidePageOptions} name="Dashboard" component={DashboardScreen} />
+            <Stack.Screen
+              options={sidePageOptions}
+              name="EmailMessage"
+              component={EmailMessageScreen}
+            />
+            <Stack.Screen
+              options={{ animation: 'slide_from_right' }}
+              name="ComposeScreen"
+              component={ComposeScreen}
+            />
+            <Stack.Screen
+              options={{ animation: 'slide_from_right' }}
+              name="MacrosScreen"
+              component={MacrosScreen}
+            />
+            <Stack.Screen
+              options={{ animation: 'slide_from_right' }}
+              name="ConversationActionsScreen"
+              component={ConversationActionsScreen}
+            />
+            <Stack.Screen
+              options={{ presentation: 'modal' }}
+              name="BulkPicker"
+              component={BulkPickerScreen}
+            />
+            <Stack.Screen
+              options={{ presentation: 'modal' }}
+              name="ResolveAttributes"
+              component={ResolveAttributesScreen}
+            />
+            <Stack.Screen
+              options={({ route }) => ({
+                presentation: 'modal',
+                animation: route.params?.fade ? 'fade' : 'default',
+              })}
+              name="NewConversation"
+              component={NewConversationScreen}
+            />
+            <Stack.Screen
+              options={{ headerShown: false, animation: 'slide_from_right' }}
+              name="SearchScreen"
+              component={SearchScreen}
+            />
+          </Stack.Navigator>
+          <SideColumnDivider />
+          <LayoutChangeCover />
+          <InAppCallScreen />
+          <GlassToastHost />
+        </View>
+      </NewConversationSessionProvider>
     );
   } else {
     return (

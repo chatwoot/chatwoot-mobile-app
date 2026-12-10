@@ -1,6 +1,6 @@
 {
   "name": "@chatwoot/mobile-app",
-  "version": "4.11.6",
+  "version": "4.11.7",
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "start": "expo start --dev-client",
@@ -36,7 +36,7 @@
   "dependencies": {
     "@chatwoot/markdown-to-txt": "^2.0.4",
     "@chatwoot/react-native-widget": "^0.0.21",
-    "@chatwoot/utils": "^0.0.56",
+    "@chatwoot/utils": "^0.0.58",
     "@config-plugins/react-native-webrtc": "15.0.2",
     "@expo/dom-webview": "57.0.1",
     "@kesha-antonov/react-native-action-cable": "^1.1.5",

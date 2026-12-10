@@ -1,5 +1,6 @@
 import { MESSAGE_TYPES } from '@/constants';
 import { Message } from '@/types';
+import { openURL } from '@/utils/urlUtils';
 
 const QUOTE_CLASS = 'cw-quote';
 const FULL_EMAIL_LINK_CLASS = 'cw-full-email-link';
@@ -313,3 +314,170 @@ export const buildEmailPreviewScript = (linkLabel: string) => String.raw`
     }
   })();
 `;
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'none'",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  'img-src http: https: data: cid:',
+  "style-src 'unsafe-inline' http: https: data:",
+  'font-src http: https: data:',
+].join('; ');
+
+const APP_VIEWPORT = 'width=device-width, user-scalable=no';
+const DOCTYPE_PATTERN = /^(?:\s*<!--[^<>]*-->)*\s*<!doctype[^>]*>/i;
+const INITIAL_DOCUMENT_PATTERN = /^about:blank(#|$)/i;
+const EXTERNAL_LINK_PATTERN = /^(https?|mailto|tel):/i;
+const HTTP_EQUIV_PATTERN = /http-equiv/i;
+const HTML_SPACE_PATTERN = /[\t\n\f\r ]/;
+const ATTRIBUTE_NAME_END_PATTERN = /[\t\n\f\r />=]/;
+
+const findTagEnd = (html: string, from: number): number => {
+  let index = from;
+  let afterName = false;
+  while (index < html.length) {
+    const char = html[index];
+    if (char === '>') {
+      return index + 1;
+    }
+    if (HTML_SPACE_PATTERN.test(char)) {
+      index += 1;
+    } else if (char === '/') {
+      afterName = false;
+      index += 1;
+    } else if (char === '=' && afterName) {
+      index += 1;
+      while (index < html.length && HTML_SPACE_PATTERN.test(html[index])) {
+        index += 1;
+      }
+      const quote = html[index];
+      if (quote === '"' || quote === "'") {
+        const close = html.indexOf(quote, index + 1);
+        if (close === -1) {
+          return html.length;
+        }
+        index = close + 1;
+      } else {
+        while (
+          index < html.length &&
+          html[index] !== '>' &&
+          !HTML_SPACE_PATTERN.test(html[index])
+        ) {
+          index += 1;
+        }
+      }
+      afterName = false;
+    } else {
+      index += 1;
+      while (index < html.length && !ATTRIBUTE_NAME_END_PATTERN.test(html[index])) {
+        index += 1;
+      }
+      afterName = true;
+    }
+  }
+  return html.length;
+};
+
+const removeHttpEquivMetaTagsOnce = (html: string): string => {
+  const tagStart = /<meta[\t\n\f\r />]/gi;
+  let output = '';
+  let cursor = 0;
+  for (let match = tagStart.exec(html); match; match = tagStart.exec(html)) {
+    const end = findTagEnd(html, match.index + '<meta'.length);
+    if (HTTP_EQUIV_PATTERN.test(html.slice(match.index, end))) {
+      output += html.slice(cursor, match.index);
+      cursor = end;
+    }
+    tagStart.lastIndex = end;
+  }
+  return output + html.slice(cursor);
+};
+
+const MAX_META_PASSES = 3;
+const META_OPEN_PATTERN = /<meta/gi;
+
+const removeHttpEquivMetaTags = (html: string): string => {
+  let current = html;
+  for (let pass = 0; pass < MAX_META_PASSES; pass += 1) {
+    const next = removeHttpEquivMetaTagsOnce(current);
+    if (next === current) {
+      return current;
+    }
+    current = next;
+  }
+  return current.replace(META_OPEN_PATTERN, '&lt;meta');
+};
+
+export const buildEmailScript = (previewScript = '') => `
+  (function () {
+    var setup = function () {
+      if (window.cwEmailSetupDone === true || !document.body) {
+        return;
+      }
+      window.cwEmailSetupDone = true;
+      try {
+        ${previewScript}
+      } catch (error) {}
+      var body = document.body;
+      body.style.display = 'flow-root';
+      body.style.setProperty('height', 'auto', 'important');
+      body.style.setProperty('min-height', '0', 'important');
+      var postHeight = function () {
+        var rect = body.getBoundingClientRect();
+        window.ReactNativeWebView.postMessage(String(rect.top + rect.height));
+      };
+      if (window.ResizeObserver) {
+        new ResizeObserver(postHeight).observe(body);
+      }
+      window.addEventListener('load', postHeight);
+      postHeight();
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', setup);
+    } else {
+      setup();
+    }
+  })();
+  true;
+`;
+
+export const buildEmailHTML = (
+  rawContent: string,
+  style: string,
+  viewport = APP_VIEWPORT,
+): string => {
+  const content = removeHttpEquivMetaTags(rawContent);
+  const doctype = content.match(DOCTYPE_PATTERN)?.[0] ?? '';
+  const viewportMeta = `<meta name="viewport" content="${viewport}">`;
+  const head = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">${viewportMeta}`;
+  const appStyle = `<style>body { margin: 0; padding: 0; }${style}</style>`;
+
+  return `${doctype}${head}${content.slice(doctype.length)}${viewportMeta}${appStyle}`;
+};
+
+export const openEmailLink = (url: string): void => {
+  if (EXTERNAL_LINK_PATTERN.test(url)) {
+    openURL({ URL: url });
+  }
+};
+
+export const shouldLoadEmailRequest = ({
+  url,
+  isTopFrame,
+}: {
+  url: string;
+  isTopFrame?: boolean;
+}): boolean => {
+  if (INITIAL_DOCUMENT_PATTERN.test(url)) {
+    return true;
+  }
+
+  if (isTopFrame !== false) {
+    openEmailLink(url);
+  }
+
+  return false;
+};

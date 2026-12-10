@@ -574,6 +574,10 @@
     "CONTACT_ATTRIBUTES": "Contact Attributes",
     "VALUE_UNAVAILABLE": "Unavailable"
   },
+  "CONTACT_CONVERSATIONS": {
+    "TITLE": "Previous Conversations",
+    "EMPTY": "No previous conversations"
+  },
   "CONVERSATION_PARTICIPANTS": {
     "TITLE": "Participants",
     "TOTAL_PARTICIPANTS_TEXT": "%{count} people are participating.",
@@ -727,7 +731,8 @@
     "IMAGE_PREVIEW_FAILED": "Could not load image from URL",
     "DOCUMENT_NAME": "Document name",
     "DOCUMENT_NAME_PLACEHOLDER": "Filename (optional)",
-    "BUTTON_PARAMETERS": "Button parameters"
+    "BUTTON_PARAMETERS": "Button parameters",
+    "HEADER_VARIABLES": "Header variables"
   },
   "SEARCH": {
     "PLACEHOLDER": "Type 2 or more characters to search",

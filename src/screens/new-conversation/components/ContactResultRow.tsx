@@ -2,9 +2,8 @@ import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Avatar, Icon } from '@/components-next';
+import { Avatar } from '@/components-next';
 import type { Contact } from '@/types';
-import { MailIcon, PhoneIcon } from '@/svg-icons';
 
 import { HighlightedText } from '@/screens/search/components/shared/HighlightedText';
 
@@ -18,7 +17,6 @@ export const ContactResultRow = ({ contact, query, onPress }: ContactResultRowPr
   const tailwind = useTailwind();
   const name = contact.name || contact.email || contact.phoneNumber || '';
   const details = [contact.email, contact.phoneNumber].filter(Boolean).join(' · ');
-  const iconColor = tailwind.color('text-gray-700');
 
   return (
     <Pressable
@@ -48,10 +46,6 @@ export const ContactResultRow = ({ contact, query, onPress }: ContactResultRowPr
             {details}
           </Text>
         ) : null}
-      </View>
-      <View style={tailwind.style('flex-row items-center gap-2')} importantForAccessibility="no">
-        {contact.phoneNumber ? <Icon icon={<PhoneIcon stroke={iconColor} />} size={16} /> : null}
-        {contact.email ? <Icon icon={<MailIcon stroke={iconColor} />} size={16} /> : null}
       </View>
     </Pressable>
   );

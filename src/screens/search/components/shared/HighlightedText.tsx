@@ -10,6 +10,7 @@ type HighlightedTextProps = {
   searchQuery: string;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  highlightStyle?: StyleProp<TextStyle>;
 };
 
 export const HighlightedText = ({
@@ -17,11 +18,14 @@ export const HighlightedText = ({
   searchQuery,
   style,
   numberOfLines,
+  highlightStyle,
 }: HighlightedTextProps) => {
   const tailwind = useTailwind();
-  const HIGHLIGHT_STYLE = tailwind.style(
-    IOS_DESIGN ? 'font-inter-semibold-20 text-gray-950' : 'font-inter-medium-24 text-blue-800',
-  );
+  const HIGHLIGHT_STYLE =
+    highlightStyle ??
+    tailwind.style(
+      IOS_DESIGN ? 'font-inter-semibold-20 text-gray-950' : 'font-inter-medium-24 text-blue-800',
+    );
 
   if (!rawText) return null;
   const text = expandTabs(rawText);

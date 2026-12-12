@@ -1,12 +1,15 @@
 import { apiService } from '@/services/APIService';
 import type {
+  ContactAPIResponse,
   ContactLabelsAPIResponse,
   ContactLabelsPayload,
+  UpdateContactCustomAttributesPayload,
   UpdateContactLabelsPayload,
   ContactConversationAPIResponse,
   ContactConversationPayload,
 } from './contactTypes';
-import { transformConversation } from '@/utils/camelCaseKeys';
+import type { Contact } from '@/types';
+import { transformContact, transformConversation } from '@/utils/camelCaseKeys';
 
 export class ContactService {
   static async getContactLabels(payload: ContactLabelsPayload) {
@@ -37,5 +40,30 @@ export class ContactService {
     return {
       payload: transformedResponse,
     };
+  }
+
+  // The endpoint replaces the whole hash, and the store holds camelCased keys that
+  // cannot be mapped back reliably, so the new values are merged into the server's copy.
+  static async updateCustomAttributes(
+    payload: UpdateContactCustomAttributesPayload,
+  ): Promise<Contact> {
+    const { contactId, customAttributes } = payload;
+    const { data: currentContact } = await apiService.get<ContactAPIResponse>(
+      `contacts/${contactId}`,
+    );
+    const mergedAttributes: Record<string, unknown> = {
+      ...(currentContact.payload?.custom_attributes ?? {}),
+    };
+    Object.entries(customAttributes).forEach(([key, value]) => {
+      if (value === null || value === undefined) {
+        delete mergedAttributes[key];
+      } else {
+        mergedAttributes[key] = value;
+      }
+    });
+    const response = await apiService.put<ContactAPIResponse>(`contacts/${contactId}`, {
+      custom_attributes: mergedAttributes,
+    });
+    return transformContact(response.data.payload);
   }
 }

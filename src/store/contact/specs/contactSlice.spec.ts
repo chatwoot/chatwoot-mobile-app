@@ -1,4 +1,5 @@
 import { AvailabilityStatus } from '@/types/common';
+import { contactActions } from '../contactActions';
 import reducer, {
   addContacts,
   addContact,
@@ -62,5 +63,21 @@ describe('contact reducer', () => {
     const action = updateContactsPresence({ contacts: { 1: 'online' } });
     const state = reducer(initialState, action);
     expect(state.entities[contact.id]?.availabilityStatus).toEqual('online');
+  });
+
+  it('upserts contact custom attributes when updateCustomAttributes is fulfilled', () => {
+    const initialState = {
+      ids: [1],
+      entities: { 1: contact },
+    };
+    const updatedContact = {
+      ...contact,
+      customAttributes: { planTier: 'enterprise' },
+    };
+    const state = reducer(initialState, {
+      type: contactActions.updateCustomAttributes.fulfilled.type,
+      payload: updatedContact,
+    });
+    expect(state.entities[1]?.customAttributes).toEqual({ planTier: 'enterprise' });
   });
 });

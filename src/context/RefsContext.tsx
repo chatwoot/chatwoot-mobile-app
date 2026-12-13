@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import PagerView from 'react-native-pager-view';
 import { FlashListRef } from '@shopify/flash-list';
 import { Message } from '@/types';
@@ -81,4 +81,39 @@ const RefsProvider: React.FC<Partial<RefsContextType & { children: React.ReactNo
   return <RefsContext.Provider value={contextRefValues}>{children}</RefsContext.Provider>;
 };
 
-export { RefsProvider, useRefsContext };
+// Each chat screen owns the refs its views attach to, so a chat stacked on top
+// cannot detach them from the chat below it.
+const ChatRefsProvider = ({ children }: { children: React.ReactNode }) => {
+  const parentRefs = useRefsContext();
+  const actionsModalSheetRef = useRef<SheetRef>(null);
+  const addLabelSheetRef = useRef<SheetRef>(null);
+  const chatPagerView = useRef<PagerView>(null);
+  const deliveryStatusSheetRef = useRef<SheetRef>(null);
+  const macrosListSheetRef = useRef<SheetRef>(null);
+  const messageListRef = useRef<FlashListRef<Message | { date: string }>>(null);
+  const slaEventsSheetRef = useRef<SheetRef>(null);
+  const toneSelectionSheetRef = useRef<SheetRef>(null);
+  const updateParticipantSheetRef = useRef<SheetRef>(null);
+  const whatsAppTemplatesSheetRef = useRef<SheetRef>(null);
+
+  const value = useMemo(
+    () => ({
+      ...parentRefs,
+      actionsModalSheetRef,
+      addLabelSheetRef,
+      chatPagerView,
+      deliveryStatusSheetRef,
+      macrosListSheetRef,
+      messageListRef,
+      slaEventsSheetRef,
+      toneSelectionSheetRef,
+      updateParticipantSheetRef,
+      whatsAppTemplatesSheetRef,
+    }),
+    [parentRefs],
+  );
+
+  return <RefsContext.Provider value={value}>{children}</RefsContext.Provider>;
+};
+
+export { ChatRefsProvider, RefsProvider, useRefsContext };

@@ -37,6 +37,7 @@ import {
   selectAttachments,
   selectQuoteMessage,
   resetSentMessage,
+  resetAttachments,
   selectIsPrivateMessage,
   togglePrivateMessage,
   setMessageContent,
@@ -52,6 +53,7 @@ import { GlassCircleButton } from '@/components-next/side-toolbar/GlassCircleBut
 import { GlassPillButton } from '@/components-next/side-toolbar/GlassPillButton';
 import { CloseIcon } from '@/svg-icons';
 import { Locked, Unlock } from './MessageTextInput';
+import { useRestoreReplyModeOnRefocus } from './useRestoreReplyModeOnRefocus';
 import { selectUserId, selectUserName, selectUserThumbnail } from '@/store/auth/authSelectors';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
@@ -108,7 +110,7 @@ import {
 import { executeCopilotAction, sendCopilotFollowUp } from '@/store/copilot/copilotActions';
 import type { CopilotActionKey } from '@/types/Copilot';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TabBarExcludedScreenParamList } from '@/navigation/tabs/AppTabs';
 
@@ -144,10 +146,11 @@ const BottomSheetContent = () => {
   const userId = useAppSelector(selectUserId);
   const userThumbnail = useAppSelector(selectUserThumbnail);
   const userName = useAppSelector(selectUserName);
-  const messageContent = useAppSelector(selectMessageContent);
   const attachedFiles = useAppSelector(selectAttachments);
   const quoteMessage = useAppSelector(selectQuoteMessage);
   const isPrivate = useAppSelector(selectIsPrivateMessage);
+  const isFocused = useIsFocused();
+  useRestoreReplyModeOnRefocus(isPrivate, isFocused);
 
   // Context
   const {
@@ -160,6 +163,8 @@ const BottomSheetContent = () => {
     isCopilotMenuOpen,
     setIsCopilotMenuOpen,
   } = useChatWindowContext();
+
+  const messageContent = useAppSelector(state => selectMessageContent(state, conversationId));
 
   // Copilot
   const copilotAbortRef = useRef<{ abort: () => void; unwrap: () => Promise<unknown> } | null>(
@@ -214,7 +219,7 @@ const BottomSheetContent = () => {
   );
 
   useEffect(() => {
-    if (!lastEmail) return;
+    if (!lastEmail || !isFocused) return;
     if (isDraftForThisConversation && emailDraft.sourceMessageId === lastEmail.id) return;
     const emailAttributes = lastEmail.contentAttributes?.email;
     if (!emailAttributes) return;
@@ -257,7 +262,7 @@ const BottomSheetContent = () => {
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastEmail]);
+  }, [lastEmail, isFocused]);
 
   const messageVariables = allMessageVariables({
     conversation: conversation as Conversation,
@@ -282,10 +287,16 @@ const BottomSheetContent = () => {
     }
   }, [canSendReply, opensOnCall, dispatch]);
 
-  // Clear quote state when switching conversations to prevent cross-conversation replies
+  // The composer shares the chat's attachments
   useEffect(() => {
-    dispatch(setQuoteMessage(null));
-  }, [conversationId, dispatch]);
+    if (isComposer) return;
+    const clearQuoteAndAttachments = () => {
+      dispatch(setQuoteMessage(null));
+      dispatch(resetAttachments());
+    };
+    clearQuoteAndAttachments();
+    return clearQuoteAndAttachments;
+  }, [conversationId, isComposer, dispatch]);
 
   const derivedAddMenuOptionStateValue = useDerivedValue<number>(() => {
     return isAddMenuOptionSheetOpen
@@ -358,13 +369,13 @@ const BottomSheetContent = () => {
   };
 
   const handleCopilotAccept = () => {
-    dispatch(setMessageContent(generatedContent));
+    dispatch(setMessageContent({ conversationId, content: generatedContent }));
     dispatch(resetCopilot());
   };
 
   const handleCopilotDiscard = () => {
     copilotAbortRef.current?.abort();
-    dispatch(setMessageContent(originalContent));
+    dispatch(setMessageContent({ conversationId, content: originalContent }));
     dispatch(resetCopilot());
   };
 
@@ -495,8 +506,7 @@ const BottomSheetContent = () => {
 
   const sendMessage = (messagePayload: SendMessagePayload) => {
     dispatch(conversationActions.sendMessage(messagePayload));
-    dispatch(resetSentMessage());
-    dispatch(setMessageContent(''));
+    dispatch(resetSentMessage(conversationId));
     dispatch(clearEmailRecipients());
     if (isComposer) closeComposer();
     messageListRef?.current?.scrollToOffset({ offset: 0, animated: true });
@@ -546,7 +556,7 @@ const BottomSheetContent = () => {
       variables: messageVariables,
     });
     AnalyticsHelper.track(CONVERSATION_EVENTS.INSERTED_A_CANNED_RESPONSE);
-    dispatch(setMessageContent(updatedContent));
+    dispatch(setMessageContent({ conversationId, content: updatedContent }));
   };
 
   const onPressVoiceRecordIcon = () => {

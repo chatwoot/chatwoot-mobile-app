@@ -1,13 +1,27 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React from 'react';
-import { Animated } from 'react-native';
-import AutoHeightWebView from 'react-native-autoheight-webview';
+import React, { useMemo, useState } from 'react';
+import { Animated, Pressable, Text } from 'react-native';
+import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { StackActions, useNavigation } from '@react-navigation/native';
 
+import i18n from '@/i18n';
 import { EmailMeta } from './EmailMeta';
 import { Message } from '@/types';
 import { MarkdownBubble } from './MarkdownBubble';
 import { MessageAttachments } from './MessageAttachments';
-import { MESSAGE_TYPES } from '@/constants';
+import { useIsInDetailPane, useSplitView } from '@/navigation/split/SplitViewContext';
+import {
+  OPEN_FULL_EMAIL_MESSAGE,
+  buildEmailHTML,
+  buildEmailPreviewScript,
+  buildEmailScript,
+  getEmailHtml,
+  getEmailStyle,
+  isOutgoingMarkdownEmail,
+  openEmailLink,
+  shouldLoadEmailRequest,
+  splitQuotedText,
+} from '@/utils/emailUtils';
 
 type EmailBubbleProps = {
   item: Message;
@@ -17,69 +31,91 @@ type EmailBubbleProps = {
 
 export const EmailBubble = (props: EmailBubbleProps) => {
   const tailwind = useTailwind();
+  const navigation = useNavigation();
+  const splitView = useSplitView();
+  const isInDetailPane = useIsInDetailPane();
+  const [webViewHeight, setWebViewHeight] = useState(1);
   const messageItem = props.item as Message;
-  const { sender, contentAttributes, messageType, content } = messageItem;
+  const { sender, contentAttributes, content } = messageItem;
+  const isForwarded = !!contentAttributes?.forwardedMessageId;
+  const linkLabel = i18n.t('CONVERSATION.EMAIL_HEADER.VIEW_FULL_EMAIL');
 
-  const emailMessageContent = () => {
-    const {
-      htmlContent: { full: fullHTMLContent } = { full: undefined },
-      textContent: { full: fullTextContent } = { full: undefined },
-    } = contentAttributes?.email || {};
-
-    if (fullHTMLContent) {
-      return fullHTMLContent;
+  const openFullEmail = () => {
+    const params = { conversationId: messageItem.conversationId, messageId: messageItem.id };
+    if (isInDetailPane && splitView) {
+      splitView.openEmail(params);
+      return;
     }
-
-    if (fullTextContent) {
-      return fullTextContent.replace(/\n/g, '<br>');
-    }
-
-    return content || '';
+    navigation.dispatch(StackActions.push('EmailMessage', params));
   };
 
-  const isOutgoing = messageType === MESSAGE_TYPES.OUTGOING;
+  const handleWebViewMessage = ({ nativeEvent }: WebViewMessageEvent) => {
+    if (nativeEvent.data.includes(OPEN_FULL_EMAIL_MESSAGE)) {
+      openFullEmail();
+      return;
+    }
+    const height = Math.ceil(Number(nativeEvent.data));
+    if (height > 0) {
+      setWebViewHeight(height);
+    }
+  };
 
-  const FormattedEmail = emailMessageContent().replace('height:100%;', '');
+  const { reply, quoted } = isForwarded
+    ? { reply: content, quoted: '' }
+    : splitQuotedText(content || '', contentAttributes?.emailQuoteAppended);
 
-  const baseStyle = `
-        * {
-          font-family: system,-apple-system,".SFNSText-Regular","San Francisco",Roboto,"Segoe UI","Helvetica Neue","Lucida Grande",sans-serif;
-          font-size: 16px;
-        }
-        img{
-          max-width: 100% !important;
-        }
-      `;
-  const lightEmailStyle = `
-        :root {
-          color-scheme: light;
-        }
-        html, body {
-          background: #ffffff;
-          color: #111827;
-        }
-      `;
-  const emailCustomStyle =
-    isOutgoing || tailwind.isDark ? `${lightEmailStyle}${baseStyle}` : baseStyle;
+  const emailHtml = getEmailHtml(messageItem);
+  const emailStyle = getEmailStyle(messageItem, tailwind.isDark);
+  const emailSource = useMemo(
+    () => ({ html: buildEmailHTML(emailHtml, emailStyle) }),
+    [emailHtml, emailStyle],
+  );
+  const emailScript = useMemo(
+    () => buildEmailScript(isForwarded ? '' : buildEmailPreviewScript(linkLabel)),
+    [isForwarded, linkLabel],
+  );
 
   return (
     <React.Fragment>
       {contentAttributes && <EmailMeta {...{ contentAttributes, sender }} />}
       <Animated.View style={[tailwind.style('flex  w-full')]}>
         <Animated.View style={tailwind.style('w-full')}>
-          {content && isOutgoing ? (
-            <MarkdownBubble messageContent={content} variant={props.variant} />
+          {isOutgoingMarkdownEmail(messageItem) ? (
+            <React.Fragment>
+              <MarkdownBubble messageContent={reply} variant={props.variant} />
+              {!!quoted && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={openFullEmail}
+                  hitSlop={6}
+                  style={tailwind.style('self-start py-1')}>
+                  <Text style={tailwind.style('font-inter-medium-24 text-sm text-gray-700')}>
+                    {linkLabel}
+                  </Text>
+                </Pressable>
+              )}
+            </React.Fragment>
           ) : (
-            <AutoHeightWebView
-              style={{ width: '100%', minHeight: 1, minWidth: '100%' }}
+            <WebView
+              style={{
+                width: '100%',
+                height: webViewHeight,
+                minWidth: '100%',
+                backgroundColor: 'transparent',
+              }}
               scrollEnabled={false}
+              scalesPageToFit={false}
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
               forceDarkOn={false}
               autoManageStatusBarEnabled={false}
-              customStyle={emailCustomStyle}
-              source={{
-                html: FormattedEmail,
-              }}
-              viewportContent={'width=device-width, user-scalable=no'}
+              originWhitelist={['*']}
+              source={emailSource}
+              injectedJavaScriptBeforeContentLoaded={emailScript}
+              injectedJavaScript={emailScript}
+              onMessage={handleWebViewMessage}
+              onShouldStartLoadWithRequest={shouldLoadEmailRequest}
+              onOpenWindow={({ nativeEvent }) => openEmailLink(nativeEvent.targetUrl)}
             />
           )}
         </Animated.View>

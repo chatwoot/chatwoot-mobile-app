@@ -9,6 +9,7 @@ import {
   TemplateFormState,
   buildTemplateSendPayload,
   createEmptyFormState,
+  getHeaderVariables,
   hasMediaHeader,
   isDocumentHeader,
   isTemplateComplete,
@@ -22,6 +23,7 @@ import TemplateVariableInput from './TemplateVariableInput';
 const MEDIA_URL_FIELD = '__mediaUrl';
 const MEDIA_NAME_FIELD = '__mediaName';
 const buttonFieldKey = (index: number) => `__button_${index}`;
+const headerFieldKey = (key: string) => `__header_${key}`;
 
 type WhatsAppTemplateFormProps = {
   template: NormalizedTemplate;
@@ -51,11 +53,16 @@ const WhatsAppTemplateForm = ({ template, onBack, onSend }: WhatsAppTemplateForm
       ? Boolean(template.isMediaTemplate && template.mediaVariableKey)
       : hasMediaHeader(template);
   const showDocumentName = template.platform === 'whatsapp' && isDocumentHeader(template);
+  const headerText = template.header?.format === 'TEXT' ? template.header.text : undefined;
+  const headerVariables = getHeaderVariables(template);
 
   const canSend = useMemo(() => isTemplateComplete(template, state), [template, state]);
 
   const handleBodyChange = (key: string) => (value: string) => {
     setState(prev => ({ ...prev, bodyValues: { ...prev.bodyValues, [key]: value } }));
+  };
+  const handleHeaderChange = (key: string) => (value: string) => {
+    setState(prev => ({ ...prev, headerValues: { ...prev.headerValues, [key]: value } }));
   };
   const handleMediaUrlChange = (value: string) => setState(prev => ({ ...prev, mediaUrl: value }));
   const handleMediaNameChange = (value: string) =>
@@ -97,6 +104,11 @@ const WhatsAppTemplateForm = ({ template, onBack, onSend }: WhatsAppTemplateForm
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={tailwind.style('px-6 pb-12 pt-2')}>
+        {headerText && (
+          <View style={tailwind.style('mb-2')}>
+            <TemplateBodyPreview body={headerText} values={state.headerValues} />
+          </View>
+        )}
         <TemplateBodyPreview body={template.body} values={state.bodyValues} />
 
         {showMediaInput && (
@@ -123,6 +135,23 @@ const WhatsAppTemplateForm = ({ template, onBack, onSend }: WhatsAppTemplateForm
             onBlur={handleBlur(MEDIA_NAME_FIELD)}
             keyboardType="default"
           />
+        )}
+
+        {headerVariables.length > 0 && (
+          <View style={tailwind.style('mt-6')}>
+            <SectionLabel label={i18n.t('CONTENT_TEMPLATE.HEADER_VARIABLES')} />
+            {headerVariables.map(key => (
+              <TemplateVariableInput
+                key={headerFieldKey(key)}
+                label={key}
+                value={state.headerValues[key] || ''}
+                onChangeText={handleHeaderChange(key)}
+                isFocused={focusedKey === headerFieldKey(key)}
+                onFocus={handleFocus(headerFieldKey(key))}
+                onBlur={handleBlur(headerFieldKey(key))}
+              />
+            ))}
+          </View>
         )}
 
         {template.variables.length > 0 && (

@@ -91,14 +91,19 @@ const headerLabelMap: Record<string, string | undefined> = {
 export const getHeaderSubtitle = (template: NormalizedTemplate): string | undefined => {
   const header = template.header;
   if (!header) return undefined;
-  if (header.format === 'TEXT') return header.text;
+  if (header.format === 'TEXT') return header.text && renderTemplateLabel(header.text);
   return headerLabelMap[header.format];
+};
+
+export const getHeaderVariables = (template: NormalizedTemplate): string[] => {
+  return template.header?.variables ?? [];
 };
 
 const extractHeader = (template: WhatsAppMessageTemplate): NormalizedTemplateHeader | undefined => {
   const header = findComponentByType(template, 'HEADER');
   if (!header?.format) return undefined;
-  return { format: header.format, text: header.text };
+  const variables = header.format === 'TEXT' && header.text ? extractVariables(header.text) : [];
+  return { format: header.format, text: header.text, variables };
 };
 
 // Labels for the list-row action chips (display only).
@@ -224,9 +229,10 @@ export const createEmptyFormState = (): TemplateFormState => ({
   mediaUrl: '',
   mediaName: '',
   buttonValues: {},
+  headerValues: {},
 });
 
-const isFilled = (value: string | undefined): boolean => Boolean(value);
+const isFilled = (value: string | undefined): boolean => Boolean(value?.trim());
 
 const hasTwilioMediaVariable = (template: NormalizedTemplate): boolean => {
   return Boolean(template.isMediaTemplate && template.mediaVariableKey);
@@ -245,8 +251,10 @@ export const isTemplateComplete = (
   }
 
   const media = hasMediaHeader(template);
-  if (template.variables.length === 0 && !media) return true;
+  const headerVariables = getHeaderVariables(template);
+  if (template.variables.length === 0 && headerVariables.length === 0 && !media) return true;
   if (media && !isFilled(state.mediaUrl)) return false;
+  if (headerVariables.some(key => !isFilled(state.headerValues[key]))) return false;
   if (template.variables.some(key => !isFilled(state.bodyValues[key]))) return false;
   if (template.buttons?.some(button => !isFilled(state.buttonValues[button.index]))) return false;
   return true;
@@ -274,6 +282,15 @@ const buildWhatsAppParams = (
     if (isDocumentHeader(template)) {
       processedParams.header.media_name = state.mediaName ?? '';
     }
+  }
+
+  const headerVariables = getHeaderVariables(template);
+  if (headerVariables.length > 0) {
+    const header: Record<string, string> = {};
+    headerVariables.forEach(key => {
+      header[key] = state.headerValues[key] ?? '';
+    });
+    processedParams.header = header;
   }
 
   if (template.buttons && template.buttons.length > 0) {

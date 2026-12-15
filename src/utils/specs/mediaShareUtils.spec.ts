@@ -97,6 +97,22 @@ describe('mediaShareUtils', () => {
       }
     });
 
+    it('percent-encodes reserved characters in the shared file URI', async () => {
+      const originalOS = Platform.OS;
+      Platform.OS = 'ios';
+      (ReactNativeBlobUtil.fs.exists as jest.Mock).mockResolvedValue(true);
+
+      try {
+        await downloadAndShareMedia('https://chatwoot.com/report#1?.pdf', 'report#1?.pdf');
+
+        expect(Share.share).toHaveBeenCalledWith({
+          url: expect.stringMatching(/^file:\/\/\/mock\/cache\/share_report%231%3F_/),
+        });
+      } finally {
+        Platform.OS = originalOS;
+      }
+    });
+
     it('discards a non-2xx download and falls back to the direct URL', async () => {
       const originalOS = Platform.OS;
       Platform.OS = 'ios';

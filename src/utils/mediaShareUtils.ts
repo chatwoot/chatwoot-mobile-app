@@ -71,7 +71,12 @@ export const downloadAndShareMedia = async (dataUrl: string, fileName?: string):
       await fs.mv(tempFilePath, localFilePath);
     }
 
-    const fileUrl = localFilePath.startsWith('file://') ? localFilePath : `file://${localFilePath}`;
+    // Percent-encode each path segment so reserved characters in an attachment
+    // name (for example '#' or '?') cannot truncate the file URI.
+    const fileUrl = `file://${localFilePath
+      .split('/')
+      .map(segment => encodeURIComponent(segment))
+      .join('/')}`;
 
     if (Platform.OS === 'android') {
       await Sharing.shareAsync(fileUrl);

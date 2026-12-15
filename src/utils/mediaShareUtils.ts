@@ -25,7 +25,9 @@ export const generateUniqueFileName = (url: string, originalFileName?: string): 
 export const getLocalFilePath = (url: string, originalFileName?: string): string => {
   const dirs = ReactNativeBlobUtil.fs.dirs;
   const uniqueFileName = generateUniqueFileName(url, originalFileName);
-  return `${dirs.DocumentDir}/${uniqueFileName}`;
+  // Use CacheDir with a share_ prefix so share downloads never collide with
+  // in-flight DocumentDir preview downloads (e.g. FileBubblePreview).
+  return `${dirs.CacheDir}/share_${uniqueFileName}`;
 };
 
 export const downloadAndShareMedia = async (dataUrl: string, fileName?: string): Promise<void> => {
@@ -36,8 +38,16 @@ export const downloadAndShareMedia = async (dataUrl: string, fileName?: string):
   const { fs } = ReactNativeBlobUtil;
 
   try {
-    const fileExists = await fs.exists(localFilePath);
-    if (!fileExists) {
+    let isValidCachedFile = false;
+    if (await fs.exists(localFilePath)) {
+      const stats = await fs.stat(localFilePath);
+      isValidCachedFile = Number(stats.size) > 0;
+      if (!isValidCachedFile) {
+        await fs.unlink(localFilePath);
+      }
+    }
+
+    if (!isValidCachedFile) {
       try {
         if (await fs.exists(tempFilePath)) {
           await fs.unlink(tempFilePath);

@@ -152,6 +152,59 @@ describe('ContactMetaInformation', () => {
     }
   });
 
+  it('disables every editable row while an attribute update is pending', async () => {
+    const originalOS = Platform.OS;
+    Platform.OS = 'ios';
+    let resolveUpdate!: (value: unknown) => void;
+    mockDispatch.mockReturnValue({
+      unwrap: jest.fn(
+        () =>
+          new Promise(resolve => {
+            resolveUpdate = resolve;
+          }),
+      ),
+    });
+
+    try {
+      let renderer!: TestRenderer.ReactTestRenderer;
+      act(() => {
+        renderer = TestRenderer.create(
+          <ContactMetaInformation
+            attributes={[
+              listAttribute,
+              {
+                ...listAttribute,
+                id: 2,
+                attributeKey: 'region',
+                attributeDisplayName: 'Region',
+                attributeValues: ['North', 'South'],
+                value: 'North',
+              },
+            ]}
+            contactId={42}
+          />,
+        );
+      });
+
+      const triggersBefore = renderer.root.findAllByType('DropdownTrigger' as never);
+      expect(triggersBefore).toHaveLength(2);
+      expect(triggersBefore.every(trigger => !trigger.props.disabled)).toBe(true);
+
+      await act(async () => {
+        renderer.root.findAllByType('DropdownCheckboxItem' as never)[2].props.onValueChange();
+      });
+
+      const triggersDuring = renderer.root.findAllByType('DropdownTrigger' as never);
+      expect(triggersDuring.every(trigger => trigger.props.disabled)).toBe(true);
+
+      await act(async () => {
+        resolveUpdate({});
+      });
+    } finally {
+      Platform.OS = originalOS;
+    }
+  });
+
   it('shows error toast when updating list attribute fails', async () => {
     const originalOS = Platform.OS;
     Platform.OS = 'ios';

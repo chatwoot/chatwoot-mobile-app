@@ -66,7 +66,7 @@ export const ContactMetaInformation = ({
         ? {
             options: attribute.attributeValues || [],
             onSelect: (value: string | null) => handleSelectListOption(attribute, value),
-            isUpdating: updatingKey === attribute.attributeKey,
+            isUpdating: updatingKey !== null,
           }
         : {}),
     };

@@ -44,7 +44,10 @@ export interface AttributeListType {
   subtitleType?: 'dark' | 'light';
   hasChevron?: boolean;
   disabled?: boolean;
-  type: 'text' | 'date' | 'checkbox' | 'link';
+  type: 'text' | 'date' | 'checkbox' | 'link' | 'list';
+  options?: string[];
+  onSelect?: (value: string | null) => void;
+  isUpdating?: boolean;
 }
 
 /**

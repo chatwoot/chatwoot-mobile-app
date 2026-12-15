@@ -3,7 +3,6 @@ import { IOS_DESIGN } from '@/utils';
 import React, { useEffect } from 'react';
 import { View, Platform } from 'react-native';
 import Animated from 'react-native-reanimated';
-import camelCase from 'camelcase';
 
 import { TAB_BAR_HEIGHT } from '@/constants';
 import {
@@ -19,7 +18,7 @@ import {
   LinkedinIcon,
 } from '@/svg-icons';
 import { useTailwind } from '@/theme/useTailwind';
-import { AttributeListType, CustomAttribute, GenericListType } from '@/types';
+import { AttributeListType, GenericListType } from '@/types';
 
 import {
   ContactDetailsScreenHeader,
@@ -40,6 +39,7 @@ import { selectContactById } from '@/store/contact/contactSelectors';
 import { selectContactLabelsByContactId } from '@/store/contact/contactLabelSlice';
 import i18n from '@/i18n';
 import { useIsInContactPane } from '@/navigation/split/SplitViewContext';
+import { getContactAttributesToDisplay } from './utils/contactAttributes';
 
 type ContactDetailsScreenProps = NativeStackScreenProps<
   TabBarExcludedScreenParamList,
@@ -97,30 +97,6 @@ const allSocialMediaProfiles: GenericListType[] = [
   },
 ];
 
-const processContactAttributes = (
-  attributes: CustomAttribute[],
-  customAttributes: Record<string, string>,
-  filterCondition: (key: string, custom: Record<string, string>) => boolean,
-) => {
-  if (!attributes.length || !customAttributes) {
-    return [];
-  }
-
-  return attributes.reduce<(CustomAttribute & { value: string })[]>((result, attribute) => {
-    const { attributeKey } = attribute;
-    const meetsCondition = filterCondition(camelCase(attributeKey), customAttributes);
-
-    if (meetsCondition) {
-      result.push({
-        ...attribute,
-        value: customAttributes[camelCase(attributeKey)] ?? '',
-      });
-    }
-
-    return result;
-  }, []);
-};
-
 const ContactDetailsScreen = (props: ContactDetailsScreenProps) => {
   const tailwind = useTailwind();
   const isInContactPane = useIsInContactPane();
@@ -164,10 +140,9 @@ const ContactDetailsScreen = (props: ContactDetailsScreenProps) => {
 
   const contactCustomAttributes = useAppSelector(getContactCustomAttributes);
 
-  const usedContactCustomAttributes = processContactAttributes(
+  const usedContactCustomAttributes = getContactAttributesToDisplay(
     contactCustomAttributes,
-    contact?.customAttributes || {},
-    (key, custom) => key in custom,
+    contact?.customAttributes || conversation?.meta?.sender?.customAttributes || {},
   );
 
   const socialMediaProfiles = {
@@ -257,7 +232,10 @@ const ContactDetailsScreen = (props: ContactDetailsScreenProps) => {
         </Animated.View>
         {hasContactCustomAttributes && (
           <Animated.View style={tailwind.style(isInContactPane || IOS_DESIGN ? 'pt-8' : 'pt-10')}>
-            <ContactMetaInformation attributes={usedContactCustomAttributes} />
+            <ContactMetaInformation
+              attributes={usedContactCustomAttributes}
+              contactId={contactId}
+            />
           </Animated.View>
         )}
         {contactId ? (

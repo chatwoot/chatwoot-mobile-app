@@ -38,8 +38,7 @@ const AccountCell = ({
       accessible={true}
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
-      accessibilityLabel={`${item.name}, ${item.role}`}
-    >
+      accessibilityLabel={`${item.name}, ${item.role}`}>
       <Animated.View style={tailwind.style('flex flex-row items-center')}>
         <Animated.View
           style={tailwind.style(

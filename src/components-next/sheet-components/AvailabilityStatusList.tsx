@@ -39,8 +39,7 @@ const StatusCell = ({
       accessible={true}
       accessibilityRole="radio"
       accessibilityState={{ selected: isSelected }}
-      accessibilityLabel={i18n.t(`AVAILABILITY.${item.status.toUpperCase()}`)}
-    >
+      accessibilityLabel={i18n.t(`AVAILABILITY.${item.status.toUpperCase()}`)}>
       <Animated.View style={tailwind.style('flex flex-row items-center')}>
         <Animated.View style={tailwind.style('h-4 w-4 rounded-full m-1.5', item.statusColor)} />
         <Animated.View

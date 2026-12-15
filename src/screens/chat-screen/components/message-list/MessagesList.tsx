@@ -1,8 +1,9 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
 import Animated, {
   interpolate,
+  runOnJS,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
@@ -70,8 +71,18 @@ export const MessagesList = ({
   const { messageListRef } = useRefsContext();
   const slaPill = useSlaPillVisibility();
   const isPillShown = useSharedValue(1);
+  const isNearBottom = useSharedValue(true);
+  const isNearBottomRef = useRef(true);
+  const updateNearBottom = useCallback((near: boolean) => {
+    isNearBottomRef.current = near;
+  }, []);
   const onScroll = useAnimatedScrollHandler({
     onScroll: event => {
+      const nearBottom = event.contentOffset.y < 100;
+      if (nearBottom !== isNearBottom.value) {
+        isNearBottom.value = nearBottom;
+        runOnJS(updateNearBottom)(nearBottom);
+      }
       if (!slaPill) return;
       const shouldShow = event.contentOffset.y < 8 ? 1 : 0;
       if (shouldShow === isPillShown.value) return;
@@ -83,7 +94,8 @@ export const MessagesList = ({
     FlashListRef<Message | { date: string }>
   >;
 
-  // FlashList keeps position; scroll to sent.
+  // FlashList keeps position; scroll to newest on own outgoing messages or any
+  // incoming/new message when the user is already near the bottom.
   const newest = messages[0];
   const newestId = newest && !('date' in newest) ? newest.id : null;
   const lastNewestId = useRef(newestId);
@@ -93,7 +105,9 @@ export const MessagesList = ({
     lastNewestId.current = newestId;
     if (isFirstLoad || !newest || 'date' in newest) return;
     const senderId = newest.sender?.id ?? newest.senderId;
-    if (newest.messageType !== MESSAGE_TYPES.OUTGOING || senderId !== currentUserId) return;
+    const isOwnOutgoing =
+      newest.messageType === MESSAGE_TYPES.OUTGOING && senderId === currentUserId;
+    if (!isOwnOutgoing && !isNearBottomRef.current) return;
     const frame = requestAnimationFrame(() => {
       typedMessageListRef.current?.scrollToOffset({ offset: 0, animated: true });
     });

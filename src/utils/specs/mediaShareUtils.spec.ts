@@ -49,6 +49,13 @@ describe('mediaShareUtils', () => {
       expect(name1).toMatch(/^custom_photo_[a-z0-9]+\.png$/);
     });
 
+    it('produces different names for URLs that collide under a 32-bit hash', () => {
+      const a = generateUniqueFileName('https://chatwoot.com/x/Aa/file', 'file.png');
+      const b = generateUniqueFileName('https://chatwoot.com/x/BB/file', 'file.png');
+
+      expect(a).not.toBe(b);
+    });
+
     it('falls back to URL filename when originalFileName is not provided', () => {
       const url = 'https://chatwoot.com/attachments/avatar.jpg?query=1';
       const name = generateUniqueFileName(url);

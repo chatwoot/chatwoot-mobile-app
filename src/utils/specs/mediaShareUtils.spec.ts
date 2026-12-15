@@ -17,6 +17,7 @@ jest.mock('react-native-blob-util', () => {
         CacheDir: '/mock/cache',
       },
       exists: jest.fn(),
+      stat: jest.fn().mockResolvedValue({ size: 1024 }),
       unlink: jest.fn(),
       mv: jest.fn().mockResolvedValue(undefined),
     },
@@ -54,10 +55,10 @@ describe('mediaShareUtils', () => {
   });
 
   describe('getLocalFilePath', () => {
-    it('returns path in DocumentDir', () => {
+    it('returns path in CacheDir with a share_ prefix', () => {
       const url = 'https://chatwoot.com/img.png';
       const path = getLocalFilePath(url, 'img.png');
-      expect(path.startsWith('/mock/dir/img_')).toBe(true);
+      expect(path.startsWith('/mock/cache/share_img_')).toBe(true);
       expect(path.endsWith('.png')).toBe(true);
     });
   });
@@ -86,7 +87,7 @@ describe('mediaShareUtils', () => {
           }),
         );
         expect(Share.share).toHaveBeenCalledWith({
-          url: expect.stringMatching(/^file:\/\/\/mock\/dir\/sample_/),
+          url: expect.stringMatching(/^file:\/\/\/mock\/cache\/share_sample_/),
         });
       } finally {
         Platform.OS = originalOS;
@@ -104,7 +105,7 @@ describe('mediaShareUtils', () => {
 
         expect(ReactNativeBlobUtil.config).not.toHaveBeenCalled();
         expect(Share.share).toHaveBeenCalledWith({
-          url: expect.stringMatching(/^file:\/\/\/mock\/dir\/sample_/),
+          url: expect.stringMatching(/^file:\/\/\/mock\/cache\/share_sample_/),
         });
       } finally {
         Platform.OS = originalOS;
@@ -121,7 +122,7 @@ describe('mediaShareUtils', () => {
         await downloadAndShareMedia('https://chatwoot.com/video.mp4', 'video.mp4');
 
         expect(Sharing.shareAsync).toHaveBeenCalledWith(
-          expect.stringMatching(/^file:\/\/\/mock\/dir\/video_/),
+          expect.stringMatching(/^file:\/\/\/mock\/cache\/share_video_/),
         );
         expect(Share.share).not.toHaveBeenCalled();
       } finally {

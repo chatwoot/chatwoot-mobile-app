@@ -34,7 +34,10 @@ export const downloadAndShareMedia = async (dataUrl: string, fileName?: string):
   if (!dataUrl) return;
 
   const localFilePath = getLocalFilePath(dataUrl, fileName);
-  const tempFilePath = `${localFilePath}.tmp`;
+  // Give each call its own temporary file so concurrent shares of the same
+  // attachment cannot delete or overwrite each other's in-flight transfer.
+  const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const tempFilePath = `${localFilePath}.${uniqueSuffix}.tmp`;
   const { fs } = ReactNativeBlobUtil;
 
   try {

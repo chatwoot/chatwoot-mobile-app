@@ -152,6 +152,23 @@ describe('mediaShareUtils', () => {
       }
     });
 
+    it('uses a distinct temporary path for concurrent downloads of the same attachment', async () => {
+      const fetchMock = jest.fn().mockResolvedValue({ info: () => ({ status: 200 }) });
+      (ReactNativeBlobUtil.config as jest.Mock).mockReturnValue({ fetch: fetchMock });
+      (ReactNativeBlobUtil.fs.exists as jest.Mock).mockResolvedValue(false);
+
+      await Promise.all([
+        downloadAndShareMedia('https://chatwoot.com/same.png', 'same.png'),
+        downloadAndShareMedia('https://chatwoot.com/same.png', 'same.png'),
+      ]);
+
+      const tempPaths = (ReactNativeBlobUtil.config as jest.Mock).mock.calls.map(
+        call => call[0].path,
+      );
+      expect(tempPaths).toHaveLength(2);
+      expect(new Set(tempPaths).size).toBe(2);
+    });
+
     it('shares local file URI via expo-sharing share intent on Android', async () => {
       const originalOS = Platform.OS;
       Platform.OS = 'android';

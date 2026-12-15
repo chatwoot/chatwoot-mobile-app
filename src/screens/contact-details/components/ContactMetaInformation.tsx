@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Animated from 'react-native-reanimated';
 
 import { CustomAttribute, AttributeListType } from '@/types';
@@ -17,9 +17,10 @@ export const ContactMetaInformation = ({
 }) => {
   const dispatch = useAppDispatch();
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
+  const isUpdatingRef = useRef(false);
 
   const handleSelectListOption = async (attribute: CustomAttribute, nextValue: string | null) => {
-    if (!contactId || updatingKey === attribute.attributeKey) {
+    if (!contactId || isUpdatingRef.current || updatingKey !== null) {
       return;
     }
 
@@ -29,6 +30,7 @@ export const ContactMetaInformation = ({
       return;
     }
 
+    isUpdatingRef.current = true;
     setUpdatingKey(attribute.attributeKey);
     try {
       await dispatch(
@@ -43,6 +45,7 @@ export const ContactMetaInformation = ({
     } catch {
       showToast({ message: i18n.t('CONTACT_DETAILS.ATTRIBUTE_UPDATE_ERROR') });
     } finally {
+      isUpdatingRef.current = false;
       setUpdatingKey(null);
     }
   };

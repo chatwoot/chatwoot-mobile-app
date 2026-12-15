@@ -8,7 +8,10 @@ import {
 } from '../mediaShareUtils';
 
 jest.mock('react-native-blob-util', () => {
-  const fetchMock = jest.fn().mockResolvedValue({ path: () => '/mock/dir/file.png.tmp' });
+  const fetchMock = jest.fn().mockResolvedValue({
+    path: () => '/mock/dir/file.png.tmp',
+    info: () => ({ status: 200 }),
+  });
   const configMock = jest.fn().mockReturnValue({ fetch: fetchMock });
   return {
     fs: {
@@ -89,6 +92,27 @@ describe('mediaShareUtils', () => {
         expect(Share.share).toHaveBeenCalledWith({
           url: expect.stringMatching(/^file:\/\/\/mock\/cache\/share_sample_/),
         });
+      } finally {
+        Platform.OS = originalOS;
+      }
+    });
+
+    it('discards a non-2xx download and falls back to the direct URL', async () => {
+      const originalOS = Platform.OS;
+      Platform.OS = 'ios';
+      (ReactNativeBlobUtil.config as jest.Mock).mockReturnValue({
+        fetch: jest.fn().mockResolvedValue({ info: () => ({ status: 404 }) }),
+      });
+      (ReactNativeBlobUtil.fs.exists as jest.Mock).mockImplementation((path: string) =>
+        Promise.resolve(path.endsWith('.tmp')),
+      );
+
+      try {
+        await downloadAndShareMedia('https://chatwoot.com/expired.png', 'expired.png');
+
+        expect(ReactNativeBlobUtil.fs.mv).not.toHaveBeenCalled();
+        expect(ReactNativeBlobUtil.fs.unlink).toHaveBeenCalledWith(expect.stringMatching(/\.tmp$/));
+        expect(Share.share).toHaveBeenCalledWith({ url: 'https://chatwoot.com/expired.png' });
       } finally {
         Platform.OS = originalOS;
       }

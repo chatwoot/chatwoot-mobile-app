@@ -56,10 +56,17 @@ export const downloadAndShareMedia = async (dataUrl: string, fileName?: string):
         // Ignore pre-cleanup error
       }
 
-      await ReactNativeBlobUtil.config({
+      const response = await ReactNativeBlobUtil.config({
         overwrite: true,
         path: tempFilePath,
       }).fetch('GET', dataUrl);
+
+      const { status } = response.info();
+      if (status < 200 || status >= 300) {
+        // A failed request can resolve with the server's error body instead of
+        // throwing, so discard it rather than caching an error page as the file.
+        throw new Error(`Failed to download attachment: HTTP ${status}`);
+      }
 
       await fs.mv(tempFilePath, localFilePath);
     }

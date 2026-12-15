@@ -363,6 +363,8 @@
       "FULL_EMAIL_TITLE": "Email"
     },
     "ACTIONS": {
+      "MARK_AS_READ": "Mark conversation as read",
+      "MARK_AS_UNREAD": "Mark conversation as unread",
       "ASSIGNEE": {
         "EMPTY": "Unassigned",
         "ASSIGN": "Assign",
@@ -488,6 +490,10 @@
   },
   "NOTIFICATION": {
     "SPLIT_VIEW_EMPTY": "Select a notification to view the conversation",
+    "ACTIONS": {
+      "MARK_AS_READ": "Mark notification as read",
+      "MARK_AS_UNREAD": "Mark notification as unread"
+    },
     "HEADER_TITLE": "Notifications",
     "INBOX": "Inbox",
     "EMPTY": "No notifications yet.",
@@ -732,6 +738,7 @@
     "PLACEHOLDER": "Type 2 or more characters to search",
     "HINT": "Search by conversation id, email, phone number, messages for better search results.",
     "ALL_RESULTS": "All Results",
+    "CLEAR_SEARCH": "Clear search",
     "RECENT_SEARCHES": "Recent Searches",
     "CLEAR_ALL": "Clear all",
     "VIEW_MORE": "View more",

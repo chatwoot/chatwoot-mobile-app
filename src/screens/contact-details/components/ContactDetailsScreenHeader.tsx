@@ -8,12 +8,14 @@ import { useTailwind } from '@/theme/useTailwind';
 import { expandTabs } from '@/utils/expandTabs';
 import { useIsInContactPane } from '@/navigation/split/SplitViewContext';
 import { IOS_DESIGN, useSideTabBarLayout } from '@/utils';
+import { ContactName } from './ContactName';
 import { PageHeader } from '@/navigation/split/PageHeader';
 
 type ContactDetailsScreenHeaderProps = {
   name: string;
   thumbnail: string;
   bio: string;
+  onSaveName?: (name: string) => Promise<void>;
 };
 
 export const ContactDetailsScreenHeader = (props: ContactDetailsScreenHeaderProps) => {
@@ -36,9 +38,7 @@ export const ContactDetailsScreenHeader = (props: ContactDetailsScreenHeaderProp
         <Animated.View style={tailwind.style('items-center px-4 pt-1')}>
           <Avatar size="4xl" src={thumbnail ? { uri: thumbnail } : undefined} name={name} />
           <Animated.View style={tailwind.style('flex flex-col items-center gap-1 pt-3')}>
-            <Animated.Text style={tailwind.style('text-[21px] font-inter-580-24 text-gray-950')}>
-              {name}
-            </Animated.Text>
+            <ContactName name={name} onSave={props.onSaveName} />
             {bio ? (
               <Animated.Text
                 style={tailwind.style(
@@ -66,13 +66,11 @@ export const ContactDetailsScreenHeader = (props: ContactDetailsScreenHeaderProp
           <Icon icon={<CloseIcon />} size={24} />
         </Animated.View>
       </Pressable>
-      <Animated.View>
+      <Animated.View style={tailwind.style('max-w-[75%]')}>
         <Animated.View style={tailwind.style('flex items-center')}>
           <Avatar size="4xl" src={thumbnail ? { uri: thumbnail } : undefined} name={name} />
           <Animated.View style={tailwind.style('flex flex-col items-center gap-1 pt-3')}>
-            <Animated.Text style={tailwind.style('text-[21px] font-inter-580-24 text-gray-950')}>
-              {name}
-            </Animated.Text>
+            <ContactName name={name} onSave={props.onSaveName} />
             <Animated.Text
               style={tailwind.style(
                 'text-[15px] font-inter-420-20 leading-[17.25px] text-gray-900',

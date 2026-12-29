@@ -1,3 +1,4 @@
+import { contactNameSaved } from '../contact/contactSlice';
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { searchSection } from './searchActions';
 import { SEARCH_SECTION_IDS, type SearchItem, type SearchSectionType } from './searchTypes';
@@ -81,6 +82,22 @@ const searchSlice = createSlice({
   },
   extraReducers: builder => {
     builder
+      .addCase(contactNameSaved, (state, { payload }) => {
+        // Opening a contact again seeds the contact store from the cached search result.
+        for (const item of state.sections.contacts.items) {
+          if ('name' in item && item.id === payload.id) item.name = payload.name;
+        }
+        for (const item of state.sections.conversations.items) {
+          if (
+            'meta' in item &&
+            item.meta &&
+            'sender' in item.meta &&
+            item.meta.sender?.id === payload.id
+          ) {
+            item.meta.sender.name = payload.name;
+          }
+        }
+      })
       .addCase(searchSection.pending, (state, actionMeta) => {
         const sectionId = actionMeta.meta.arg.sectionId;
         const sectionState = state.sections[sectionId];

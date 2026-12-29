@@ -565,6 +565,11 @@
     "PHONE_DIALER": "Phone dialer",
     "LOCATION": "Location",
     "COMPANY": "Company",
+    "EDIT_NAME": "Edit name",
+    "NAME": "Contact name",
+    "CANCEL": "Cancel",
+    "SAVE": "Save",
+    "SAVE_ERROR": "Could not save the contact name. Try again.",
     "CONTACT_ATTRIBUTES": "Contact Attributes",
     "VALUE_UNAVAILABLE": "Unavailable"
   },

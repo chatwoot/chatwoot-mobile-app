@@ -6,7 +6,7 @@ import type { Conversation } from '@/types/Conversation';
 import type { Message } from '@/types/Message';
 import type { SearchItem, SearchSectionType } from '@/store/search/searchTypes';
 import { transformContact } from '@/utils/camelCaseKeys';
-import { addContact } from '@/store/contact/contactSlice';
+import { addContact, enrichContact } from '@/store/contact/contactSlice';
 import { apiService } from '@/services/APIService';
 import type { AppDispatch } from '@/store';
 
@@ -57,7 +57,7 @@ export async function handleContactPress(
     const response = await apiService.get<{ payload: unknown }>(`contacts/${contactId}`);
     const transformedContact = transformContact(response.data.payload);
     if (dispatch) {
-      dispatch(addContact(transformedContact));
+      dispatch(enrichContact({ contact: transformedContact, previousName: item.name }));
     }
   } catch (error) {
     // Navigation already happened with basic contact data from search results

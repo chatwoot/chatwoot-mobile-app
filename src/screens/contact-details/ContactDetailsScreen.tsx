@@ -36,6 +36,8 @@ import { useAppDispatch, useAppSelector } from '@/hooks';
 import { contactLabelActions } from '@/store/contact/contactLabelActions';
 import { contactConversationActions } from '@/store/contact/contactConversationActions';
 import { getContactCustomAttributes } from '@/store/custom-attribute/customAttributeSlice';
+import { ContactService } from '@/store/contact/contactService';
+import { contactNameSaved } from '@/store/contact/contactSlice';
 import { selectContactById } from '@/store/contact/contactSelectors';
 import { selectContactLabelsByContactId } from '@/store/contact/contactLabelSlice';
 import i18n from '@/i18n';
@@ -148,7 +150,7 @@ const ContactDetailsScreen = (props: ContactDetailsScreenProps) => {
   } = contact || {};
 
   const email = emailFromConversation || contactEmail;
-  const name = nameFromConversation || contactName;
+  const name = contactName || nameFromConversation;
   const thumbnail = thumbnailFromConversation || contactThumbnail;
 
   const {
@@ -237,7 +239,16 @@ const ContactDetailsScreen = (props: ContactDetailsScreenProps) => {
           : `flex-1 bg-white pt-6 ${Platform.OS === 'android' ? 'pt-12' : 'pt-6'}`,
       )}>
       <ContactDetailsScreenHeader
-        name={name || contactName || ''}
+        key={contactId}
+        name={name || ''}
+        onSaveName={
+          contactId
+            ? async nextName => {
+                const saved = await ContactService.updateName(contactId, nextName);
+                dispatch(contactNameSaved(saved));
+              }
+            : undefined
+        }
         thumbnail={thumbnail || contactThumbnail || ''}
         bio={description || ''}
       />

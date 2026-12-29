@@ -556,6 +556,7 @@
     "CLIPBOARD_SUCCESS": "Copied to clipboard"
   },
   "CONTACT_DETAILS": {
+    "VIEW_PHOTO": "View contact photo",
     "TITLE": "Contact Details",
     "EMAIL": "Email",
     "PHONE_NUMBER": "Phone Number",

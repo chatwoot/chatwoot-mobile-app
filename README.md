@@ -25,6 +25,7 @@ Mobile app for chatwoot platform. Built with React Native and Expo.
 - Do not miss out on the new customers
 - Follow up on customer conversations on go
 - Reply easily with canned responses
+- Tap the photo in Contact Details to view it full screen
 - Receive realtime notifications about system activities
 - Communicate with other team members via private notes
 - Assign statuses to your conversations

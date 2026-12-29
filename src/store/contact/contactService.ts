@@ -6,9 +6,19 @@ import type {
   ContactConversationAPIResponse,
   ContactConversationPayload,
 } from './contactTypes';
-import { transformConversation } from '@/utils/camelCaseKeys';
+import type { Contact } from '@/types/Contact';
+import { transformContact, transformConversation } from '@/utils/camelCaseKeys';
 
 export class ContactService {
+  static async updateName(contactId: number, name: string) {
+    const { data } = await apiService.put<{ payload: Contact }>(`contacts/${contactId}`, { name });
+    const saved = data?.payload;
+    if (saved?.id !== contactId || typeof saved.name !== 'string' || !saved.name.trim()) {
+      throw new Error('Invalid contact update response');
+    }
+    return transformContact(saved);
+  }
+
   static async getContactLabels(payload: ContactLabelsPayload) {
     const { contactId } = payload;
     const response = await apiService.get<ContactLabelsAPIResponse>(`contacts/${contactId}/labels`);

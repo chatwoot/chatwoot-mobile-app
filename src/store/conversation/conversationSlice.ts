@@ -1,5 +1,6 @@
 import { createSlice, createEntityAdapter } from '@reduxjs/toolkit';
 import { Conversation } from '@/types/Conversation';
+import { contactNameSaved } from '../contact/contactSlice';
 import { conversationActions } from './conversationActions';
 import { findPendingMessageIndex } from '@/utils/conversationUtils';
 
@@ -185,6 +186,12 @@ const conversationSlice = createSlice({
   },
   extraReducers: builder => {
     builder
+      .addCase(contactNameSaved, (state, { payload }) => {
+        for (const conversation of Object.values(state.entities)) {
+          const sender = conversation?.meta?.sender;
+          if (sender?.id === payload.id) sender.name = payload.name;
+        }
+      })
       .addCase(conversationActions.fetchConversations.pending, state => {
         state.error = null;
         state.isLoadingConversations = true;

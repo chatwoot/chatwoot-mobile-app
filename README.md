@@ -27,6 +27,7 @@ Mobile app for chatwoot platform. Built with React Native and Expo.
 - Reply easily with canned responses
 - Receive realtime notifications about system activities
 - Communicate with other team members via private notes
+- Update a shared Chatwoot contact from Contact Details using **Edit name**
 - Assign statuses to your conversations
   ... and more to come!
 

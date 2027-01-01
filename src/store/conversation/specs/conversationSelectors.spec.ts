@@ -137,6 +137,26 @@ describe('getLastEmailInSelectedChat', () => {
     },
   );
 
+  it('breaks ties between emails when a pending message with a UUID sits between them', () => {
+    const email = (id: number) =>
+      buildMessage({
+        id,
+        createdAt: 1700000000,
+        messageType: MESSAGE_TYPES.INCOMING,
+        contentAttributes: { email: { subject: `email ${id}`, from: ['a@example.test'] } },
+      } as Partial<Message>);
+    const pending = buildMessage({
+      id: 'f3b1c2d4-pending',
+      createdAt: 1700000000,
+      messageType: MESSAGE_TYPES.OUTGOING,
+      contentAttributes: null,
+    } as unknown as Partial<Message>);
+
+    const state = stateWithMessages([email(1), pending, email(2)]);
+
+    expect(getLastEmailInSelectedChat(state, params)?.id).toBe(2);
+  });
+
   it('ignores activity messages even when they carry email attributes', () => {
     const activity = buildMessage({
       id: 3,

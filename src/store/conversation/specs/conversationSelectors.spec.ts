@@ -105,6 +105,58 @@ describe('getLastEmailInSelectedChat', () => {
     expect(result?.id).toBe(2);
   });
 
+  it.each([
+    ['newest first', [3, 2, 1]],
+    ['a missed email added at the front', [3, 1, 2]],
+  ])('returns the newest email when messages are stored with %s', (_, order) => {
+    const messages = order.map(id =>
+      buildMessage({
+        id,
+        createdAt: 1700000000 + id,
+        messageType: MESSAGE_TYPES.INCOMING,
+        contentAttributes: { email: { subject: `email ${id}`, from: ['a@example.test'] } },
+      } as Partial<Message>),
+    );
+
+    expect(getLastEmailInSelectedChat(stateWithMessages(messages), params)?.id).toBe(3);
+  });
+
+  it.each([[[1, 2]], [[2, 1]]])(
+    'returns the higher id when emails share a timestamp and are stored as %j',
+    order => {
+      const messages = order.map(id =>
+        buildMessage({
+          id,
+          createdAt: 1700000000,
+          messageType: MESSAGE_TYPES.INCOMING,
+          contentAttributes: { email: { subject: `email ${id}`, from: ['a@example.test'] } },
+        } as Partial<Message>),
+      );
+
+      expect(getLastEmailInSelectedChat(stateWithMessages(messages), params)?.id).toBe(2);
+    },
+  );
+
+  it('breaks ties between emails when a pending message with a UUID sits between them', () => {
+    const email = (id: number) =>
+      buildMessage({
+        id,
+        createdAt: 1700000000,
+        messageType: MESSAGE_TYPES.INCOMING,
+        contentAttributes: { email: { subject: `email ${id}`, from: ['a@example.test'] } },
+      } as Partial<Message>);
+    const pending = buildMessage({
+      id: 'f3b1c2d4-pending',
+      createdAt: 1700000000,
+      messageType: MESSAGE_TYPES.OUTGOING,
+      contentAttributes: null,
+    } as unknown as Partial<Message>);
+
+    const state = stateWithMessages([email(1), pending, email(2)]);
+
+    expect(getLastEmailInSelectedChat(state, params)?.id).toBe(2);
+  });
+
   it('ignores activity messages even when they carry email attributes', () => {
     const activity = buildMessage({
       id: 3,

@@ -121,6 +121,22 @@ describe('getLastEmailInSelectedChat', () => {
     expect(getLastEmailInSelectedChat(stateWithMessages(messages), params)?.id).toBe(3);
   });
 
+  it.each([[[1, 2]], [[2, 1]]])(
+    'returns the higher id when emails share a timestamp and are stored as %j',
+    order => {
+      const messages = order.map(id =>
+        buildMessage({
+          id,
+          createdAt: 1700000000,
+          messageType: MESSAGE_TYPES.INCOMING,
+          contentAttributes: { email: { subject: `email ${id}`, from: ['a@example.test'] } },
+        } as Partial<Message>),
+      );
+
+      expect(getLastEmailInSelectedChat(stateWithMessages(messages), params)?.id).toBe(2);
+    },
+  );
+
   it('ignores activity messages even when they carry email attributes', () => {
     const activity = buildMessage({
       id: 3,

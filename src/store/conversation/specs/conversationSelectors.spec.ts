@@ -105,6 +105,22 @@ describe('getLastEmailInSelectedChat', () => {
     expect(result?.id).toBe(2);
   });
 
+  it.each([
+    ['newest first', [3, 2, 1]],
+    ['a missed email added at the front', [3, 1, 2]],
+  ])('returns the newest email when messages are stored with %s', (_, order) => {
+    const messages = order.map(id =>
+      buildMessage({
+        id,
+        createdAt: 1700000000 + id,
+        messageType: MESSAGE_TYPES.INCOMING,
+        contentAttributes: { email: { subject: `email ${id}`, from: ['a@example.test'] } },
+      } as Partial<Message>),
+    );
+
+    expect(getLastEmailInSelectedChat(stateWithMessages(messages), params)?.id).toBe(3);
+  });
+
   it('ignores activity messages even when they carry email attributes', () => {
     const activity = buildMessage({
       id: 3,

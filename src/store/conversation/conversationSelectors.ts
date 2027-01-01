@@ -144,7 +144,12 @@ export const getLastEmailInSelectedChat = createDraftSafeSelector(
     if (!conversation) {
       return undefined;
     }
-    const lastEmail = [...conversation.messages].reverse().find(message => {
+    // Stored messages are not in date order: a refetch adds missed messages at the front.
+    const newestFirst = conversation.messages
+      .slice()
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .reverse();
+    const lastEmail = newestFirst.find(message => {
       const { contentAttributes, messageType } = message;
       const isIncomingOrOutgoing =
         messageType === MESSAGE_TYPES.OUTGOING || messageType === MESSAGE_TYPES.INCOMING;
